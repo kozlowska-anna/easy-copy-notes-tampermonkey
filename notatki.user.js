@@ -1,0 +1,284 @@
+// ==UserScript==
+// @name         Notatki łatwokopiowalne
+// @namespace    ania.notatki
+// @version      0.1.4
+// @description  Panel z notatkami i przyciskami kopiowania na każdej stronie. Alt+Shift+C otwiera/zamyka.
+// @match        *://*/*
+// @noframes
+// @updateURL    https://raw.githubusercontent.com/kozlowska-anna/notatki-tampermonkey/main/notatki.user.js
+// @downloadURL  https://raw.githubusercontent.com/kozlowska-anna/notatki-tampermonkey/main/notatki.user.js
+// @grant        GM_getValue
+// @grant        GM_setValue
+// @grant        GM_setClipboard
+// @grant        GM_registerMenuCommand
+// ==/UserScript==
+
+(function () {
+  'use strict';
+
+  const KEY = 'notatki';
+  const FAB_KEY = 'pokazPrzycisk';
+
+  let notes = load();
+  let editingId = null;   // null = lista, 'new' = nowa, id = edycja
+  let importMode = false;
+
+  function load() {
+    try {
+      const v = GM_getValue(KEY, '[]');
+      const arr = typeof v === 'string' ? JSON.parse(v) : v;
+      return Array.isArray(arr) ? arr : [];
+    } catch (e) { return []; }
+  }
+  function save() { GM_setValue(KEY, JSON.stringify(notes)); }
+  function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  function copy(text) {
+    try { GM_setClipboard(text, 'text'); return Promise.resolve(); }
+    catch (e) { return navigator.clipboard.writeText(text); }
+  }
+
+  // ---------- DOM (shadow, żeby style strony nie mieszały) ----------
+  const host = document.createElement('div');
+  host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;bottom:0;right:0;';
+  const root = host.attachShadow({ mode: 'closed' });
+  root.innerHTML = `
+<style>
+  :host { all: initial; }
+  * { box-sizing: border-box; font-family: system-ui, "Segoe UI", sans-serif; }
+  .wrap {
+    --bg:#ffffff; --fg:#1b1f24; --muted:#667085; --line:#e4e7ec; --hover:#f2f4f7;
+    --accent:#0891b2; --accent-fg:#ffffff; --ok:#16a34a; --danger:#dc2626;
+  }
+  @media (prefers-color-scheme: dark) {
+    .wrap { --bg:#16191d; --fg:#e6e8eb; --muted:#98a2b3; --line:#2b3036; --hover:#20252b;
+            --accent:#22d3ee; --accent-fg:#0b1215; }
+  }
+  .fab {
+    position:fixed; right:16px; bottom:16px; width:40px; height:40px; border-radius:50%;
+    border:none; cursor:pointer; background:var(--accent); color:var(--accent-fg);
+    font-size:18px; box-shadow:0 2px 8px rgba(0,0,0,.25); opacity:.55; transition:opacity .15s;
+  }
+  .fab:hover { opacity:1; }
+  .fab.hidden { display:none; }
+  .panel {
+    position:fixed; right:16px; bottom:64px; width:360px; max-width:calc(100vw - 32px);
+    max-height:min(70vh, 560px); display:none; flex-direction:column;
+    background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:12px;
+    box-shadow:0 8px 32px rgba(0,0,0,.25); font-size:14px; overflow:hidden;
+  }
+  .panel.open { display:flex; }
+  .head { display:flex; gap:6px; padding:10px; border-bottom:1px solid var(--line); }
+  input, textarea {
+    width:100%; padding:7px 9px; border:1px solid var(--line); border-radius:8px;
+    background:var(--bg); color:var(--fg); font-size:14px; outline:none;
+  }
+  input:focus, textarea:focus { border-color:var(--accent); }
+  textarea { min-height:140px; resize:vertical; font-family:ui-monospace, Consolas, monospace; font-size:13px; }
+  .ib {
+    flex:none; width:32px; height:32px; border:none; border-radius:8px; cursor:pointer;
+    background:transparent; color:var(--fg); font-size:16px; line-height:1;
+    display:inline-flex; align-items:center; justify-content:center;
+  }
+  .ib:hover { background:var(--hover); }
+  .ib.copy { color:var(--accent); font-size:18px; }
+  .ib.done { color:var(--ok); }
+  .ib.del:hover { color:var(--danger); }
+  .body { flex:1; min-height:0; display:flex; flex-direction:column; }
+  .list { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:4px; }
+  .row { display:flex; align-items:center; gap:4px; padding:6px 6px 6px 10px; border-radius:8px; cursor:pointer; }
+  .row:hover { background:var(--hover); }
+  .row .txt { flex:1; min-width:0; }
+  .row .t { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .p { color:var(--muted); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .row .acts { display:none; }
+  .row:hover .acts { display:flex; }
+  .empty { color:var(--muted); padding:16px; text-align:center; }
+  .form { display:flex; flex-direction:column; gap:8px; padding:10px; overflow:auto; }
+  .foot { display:flex; justify-content:space-between; align-items:center; gap:4px;
+          padding:6px 10px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
+  .btns { display:flex; gap:4px; justify-content:flex-end; }
+</style>
+<div class="wrap">
+  <button class="fab" title="Notatki (Alt+Shift+C)">📋</button>
+  <div class="panel">
+    <div class="head">
+      <input class="search" placeholder="Szukaj… (Enter kopiuje pierwszą)">
+      <button class="ib add" title="Nowa notatka">＋</button>
+      <button class="ib close" title="Zamknij (Esc)">✕</button>
+    </div>
+    <div class="body"></div>
+    <div class="foot">
+      <span class="info"></span>
+      <span>
+        <button class="ib exp" title="Eksport: kopiuje wszystkie notatki jako JSON">⇩</button>
+        <button class="ib imp" title="Import z JSON">⇧</button>
+      </span>
+    </div>
+  </div>
+</div>`;
+
+  const $ = (s) => root.querySelector(s);
+  const fab = $('.fab'), panel = $('.panel'), body = $('.body'), search = $('.search'), info = $('.info');
+
+  function el(tag, cls, text) {
+    const e = document.createElement(tag);
+    if (cls) e.className = cls;
+    if (text != null) e.textContent = text;
+    return e;
+  }
+
+  function flash(btn) {
+    const old = btn.textContent;
+    btn.textContent = '✓'; btn.classList.add('done');
+    setTimeout(() => { btn.textContent = old; btn.classList.remove('done'); }, 900);
+  }
+
+  function filtered() {
+    const q = search.value.trim().toLowerCase();
+    if (!q) return notes;
+    return notes.filter(n => (n.title + '\n' + n.text).toLowerCase().includes(q));
+  }
+
+  function render() {
+    body.replaceChildren();
+    info.textContent = notes.length + ' notatek';
+    if (importMode) return renderImport();
+    if (editingId) return renderForm();
+
+    const list = el('div', 'list');
+    const items = filtered();
+    if (!items.length) {
+      list.append(el('div', 'empty', notes.length ? 'Brak wyników' : 'Brak notatek — kliknij ＋'));
+    }
+    items.forEach((n, i) => {
+      const row = el('div', 'row');
+      row.title = n.text;
+      const txt = el('div', 'txt');
+      txt.append(el('div', 't', n.title || n.text.split('\n')[0]));
+      if (n.title) txt.append(el('div', 'p', n.text.replace(/\s+/g, ' ')));
+
+      const acts = el('div', 'acts');
+      const up = el('button', 'ib', '↑'); up.title = 'Wyżej';
+      const ed = el('button', 'ib', '✎'); ed.title = 'Edytuj';
+      const del = el('button', 'ib del', '🗑'); del.title = 'Usuń';
+      acts.append(up, ed, del);
+
+      const cp = el('button', 'ib copy', '⧉'); cp.title = 'Kopiuj';
+
+      const doCopy = (e) => { e.stopPropagation(); copy(n.text).then(() => flash(cp)); };
+      cp.addEventListener('click', doCopy);
+      row.addEventListener('click', doCopy);
+      up.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const idx = notes.indexOf(n);
+        if (idx > 0) { [notes[idx - 1], notes[idx]] = [notes[idx], notes[idx - 1]]; save(); render(); }
+      });
+      ed.addEventListener('click', (e) => { e.stopPropagation(); editingId = n.id; render(); });
+      del.addEventListener('click', (e) => {
+        e.stopPropagation();
+        if (confirm('Usunąć notatkę „' + (n.title || n.text.slice(0, 30)) + '”?')) {
+          notes = notes.filter(x => x !== n); save(); render();
+        }
+      });
+
+      row.append(txt, acts, cp);
+      list.append(row);
+    });
+    body.append(list);
+  }
+
+  function renderForm() {
+    const n = editingId === 'new' ? { title: '', text: '' } : notes.find(x => x.id === editingId);
+    if (!n) { editingId = null; return render(); }
+    const form = el('div', 'form');
+    const t = el('input'); t.placeholder = 'Nazwa (opcjonalnie)'; t.value = n.title;
+    const x = el('textarea'); x.placeholder = 'Tekst do kopiowania'; x.value = n.text;
+    const btns = el('div', 'btns');
+    const cancel = el('button', 'ib', '✕'); cancel.title = 'Anuluj';
+    const ok = el('button', 'ib copy', '✔'); ok.title = 'Zapisz (Ctrl+Enter)';
+    btns.append(cancel, ok);
+    form.append(t, x, btns);
+    body.append(form);
+
+    const commit = () => {
+      if (!x.value.trim()) { x.focus(); return; }
+      if (editingId === 'new') notes.unshift({ id: uid(), title: t.value.trim(), text: x.value });
+      else Object.assign(n, { title: t.value.trim(), text: x.value });
+      save(); editingId = null; render(); search.focus();
+    };
+    ok.addEventListener('click', commit);
+    cancel.addEventListener('click', () => { editingId = null; render(); });
+    x.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.ctrlKey) commit(); });
+    (editingId === 'new' ? x : t).focus();
+  }
+
+  function renderImport() {
+    const form = el('div', 'form');
+    const x = el('textarea'); x.placeholder = 'Wklej JSON z eksportu';
+    const btns = el('div', 'btns');
+    const cancel = el('button', 'ib', '✕'); cancel.title = 'Anuluj';
+    const ok = el('button', 'ib copy', '✔'); ok.title = 'Importuj (dopisuje, nie kasuje)';
+    btns.append(cancel, ok);
+    form.append(x, btns);
+    body.append(form);
+    ok.addEventListener('click', () => {
+      try {
+        const arr = JSON.parse(x.value);
+        if (!Array.isArray(arr)) throw 0;
+        const have = new Set(notes.map(n => n.title + '\u0000' + n.text));
+        let added = 0;
+        arr.forEach(a => {
+          if (!a || typeof a.text !== 'string') return;
+          const k = (a.title || '') + '\u0000' + a.text;
+          if (have.has(k)) return;
+          notes.push({ id: uid(), title: a.title || '', text: a.text }); have.add(k); added++;
+        });
+        save(); importMode = false; render(); info.textContent = 'Dodano ' + added;
+      } catch (e) { alert('To nie wygląda na eksport notatek (JSON).'); }
+    });
+    cancel.addEventListener('click', () => { importMode = false; render(); });
+    x.focus();
+  }
+
+  function open() { panel.classList.add('open'); render(); body.scrollTop = 0; const l = root.querySelector('.list'); if (l) l.scrollTop = 0; search.focus(); search.select(); }
+  function close() { panel.classList.remove('open'); editingId = null; importMode = false; }
+  function toggle() { panel.classList.contains('open') ? close() : open(); }
+
+  fab.addEventListener('click', toggle);
+  $('.close').addEventListener('click', close);
+  $('.add').addEventListener('click', () => { importMode = false; editingId = 'new'; render(); });
+  $('.exp').addEventListener('click', (e) => {
+    copy(JSON.stringify(notes.map(({ title, text }) => ({ title, text })), null, 2))
+      .then(() => { flash(e.currentTarget || $('.exp')); info.textContent = 'Eksport w schowku'; });
+  });
+  $('.imp').addEventListener('click', () => { editingId = null; importMode = true; render(); });
+  search.addEventListener('input', render);
+  search.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') {
+      const first = filtered()[0];
+      if (first) copy(first.text).then(() => { info.textContent = 'Skopiowano: ' + (first.title || first.text.slice(0, 30)); setTimeout(close, 500); });
+    }
+  });
+  panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+
+  // klik poza panelem zamyka listę (ale nie w trakcie edycji/importu — żeby nie zgubić wpisanego tekstu)
+  document.addEventListener('mousedown', (e) => {
+    if (!panel.classList.contains('open') || editingId || importMode) return;
+    if (!e.composedPath().includes(host)) close();
+  }, true);
+
+  document.addEventListener('keydown', (e) => {
+    if (e.altKey && e.shiftKey && (e.key === 'C' || e.key === 'c' || e.code === 'KeyC')) {
+      e.preventDefault(); toggle();
+    }
+  }, true);
+
+  // ukrywanie/pokazywanie pływającego przycisku z menu Tampermonkey
+  function applyFab() { fab.classList.toggle('hidden', !GM_getValue(FAB_KEY, true)); }
+  GM_registerMenuCommand('Otwórz notatki (Alt+Shift+C)', open);
+  GM_registerMenuCommand('Pokaż/ukryj przycisk 📋', () => { GM_setValue(FAB_KEY, !GM_getValue(FAB_KEY, true)); applyFab(); });
+  applyFab();
+
+  document.documentElement.appendChild(host);
+})();
