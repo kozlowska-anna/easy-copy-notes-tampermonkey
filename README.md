@@ -35,7 +35,7 @@ Notes are stored locally in Tampermonkey on each computer — **not** in this re
 
 Do not keep passwords or keys here — this is not a password manager.
 
-*🤝 Built together with [Claude](https://claude.ai).*
+*🤝 Built together with Claude.
 
 ---
 
@@ -74,4 +74,4 @@ Notatki są zapisane lokalnie w Tampermonkeyu na danym komputerze — **nie** w 
 
 Nie trzymaj tu haseł ani kluczy — to nie jest menedżer haseł.
 
-*🤝 Zbudowane razem z [Claude](https://claude.ai).*
+*🤝 Zbudowane razem z Claude.
