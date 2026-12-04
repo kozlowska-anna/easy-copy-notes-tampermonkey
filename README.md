@@ -8,11 +8,11 @@ A Tampermonkey userscript that adds a notes panel with one-click copy buttons to
 
 ### Install
 
-Open this link in a browser with Tampermonkey installed:
+With Tampermonkey installed, open the script page on Greasy Fork and click **Install this script**:
 
-https://raw.githubusercontent.com/kozlowska-anna/easy-copy-notes-tampermonkey/main/easy-copy-notes.user.js
+https://greasyfork.org/scripts/609099-easy-copy-notes
 
-Tampermonkey will offer to install it. Updates arrive automatically (checked about once a day, or right away via *Check for updates* in the Tampermonkey menu).
+Tampermonkey will offer to install it. Updates arrive automatically from Greasy Fork (checked about once a day, or right away via *Check for updates* in the Tampermonkey menu). Already installed from GitHub? Nothing to do — the next update switches you to Greasy Fork.
 
 ### Usage
 
@@ -47,11 +47,11 @@ Skrypt do Tampermonkeya, który na każdej karcie przeglądarki dodaje panel z n
 
 ### Instalacja
 
-Otwórz ten link w przeglądarce z zainstalowanym Tampermonkeyem:
+W przeglądarce z zainstalowanym Tampermonkeyem otwórz stronę skryptu na Greasy Fork i kliknij **Zainstaluj ten skrypt**:
 
-https://raw.githubusercontent.com/kozlowska-anna/easy-copy-notes-tampermonkey/main/easy-copy-notes.user.js
+https://greasyfork.org/pl/scripts/609099-easy-copy-notes
 
-Tampermonkey zaproponuje instalację. Aktualizacje przychodzą same (sprawdzane mniej więcej raz na dobę albo od razu przez *Sprawdź aktualizacje* w menu Tampermonkeya).
+Tampermonkey zaproponuje instalację. Aktualizacje przychodzą same z Greasy Fork (sprawdzane mniej więcej raz na dobę albo od razu przez *Sprawdź aktualizacje* w menu Tampermonkeya). Masz skrypt zainstalowany wcześniej z GitHuba? Nic nie musisz robić — najbliższa aktualizacja przełączy go na Greasy Fork.
 
 ### Obsługa
 

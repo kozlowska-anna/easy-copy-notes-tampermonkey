@@ -1,0 +1,114 @@
+From f1bc7902bdffee3755e3a4b8aaaadaabc0a18be0 Mon Sep 17 00:00:00 2001
+From: claude <claude@local>
+Date: Fri, 4 Dec 2026 23:23:12 +0100
+Subject: [PATCH] =?UTF-8?q?Greasy=20Fork=20jako=20domy=C5=9Blne=20=C5=BAr?=
+ =?UTF-8?q?=C3=B3d=C5=82o=20instalacji=20i=20aktualizacji;=20licencja=20MI?=
+ =?UTF-8?q?T=20(0.2.3)?=
+MIME-Version: 1.0
+Content-Type: text/plain; charset=UTF-8
+Content-Transfer-Encoding: 8bit
+
+- README (EN/PL): instalacja przez stronę skryptu na Greasy Fork.
+- @updateURL/@downloadURL wskazują na Greasy Fork, więc instalacje z GitHuba
+  przejdą na Greasy Fork przy najbliższej aktualizacji.
+- @license MIT, plik LICENSE, @author, @homepageURL, @supportURL; wersja 0.2.3.
+
+Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+Claude-Session: https://claude.ai/code/session_01YAAvFBnFzYDQ98dMD16EXb
+---
+ LICENSE                 | 21 +++++++++++++++++++++
+ README.md               | 12 ++++++------
+ easy-copy-notes.user.js | 10 +++++++---
+ 3 files changed, 34 insertions(+), 9 deletions(-)
+ create mode 100644 LICENSE
+
+diff --git a/LICENSE b/LICENSE
+new file mode 100644
+index 0000000..941b88b
+--- /dev/null
++++ b/LICENSE
+@@ -0,0 +1,21 @@
++MIT License
++
++Copyright (c) 2026 kozlowska-anna
++
++Permission is hereby granted, free of charge, to any person obtaining a copy
++of this software and associated documentation files (the "Software"), to deal
++in the Software without restriction, including without limitation the rights
++to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
++copies of the Software, and to permit persons to whom the Software is
++furnished to do so, subject to the following conditions:
++
++The above copyright notice and this permission notice shall be included in all
++copies or substantial portions of the Software.
++
++THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
++IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
++FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
++AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
++LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
++OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
++SOFTWARE.
+diff --git a/README.md b/README.md
+index 331b2ad..6bb7db4 100644
+--- a/README.md
++++ b/README.md
+@@ -8,11 +8,11 @@ A Tampermonkey userscript that adds a notes panel with one-click copy buttons to
+ 
+ ### Install
+ 
+-Open this link in a browser with Tampermonkey installed:
++With Tampermonkey installed, open the script page on Greasy Fork and click **Install this script**:
+ 
+-https://raw.githubusercontent.com/kozlowska-anna/easy-copy-notes-tampermonkey/main/easy-copy-notes.user.js
++https://greasyfork.org/scripts/609099-easy-copy-notes
+ 
+-Tampermonkey will offer to install it. Updates arrive automatically (checked about once a day, or right away via *Check for updates* in the Tampermonkey menu).
++Tampermonkey will offer to install it. Updates arrive automatically from Greasy Fork (checked about once a day, or right away via *Check for updates* in the Tampermonkey menu). Already installed from GitHub? Nothing to do — the next update switches you to Greasy Fork.
+ 
+ ### Usage
+ 
+@@ -47,11 +47,11 @@ Skrypt do Tampermonkeya, który na każdej karcie przeglądarki dodaje panel z n
+ 
+ ### Instalacja
+ 
+-Otwórz ten link w przeglądarce z zainstalowanym Tampermonkeyem:
++W przeglądarce z zainstalowanym Tampermonkeyem otwórz stronę skryptu na Greasy Fork i kliknij **Zainstaluj ten skrypt**:
+ 
+-https://raw.githubusercontent.com/kozlowska-anna/easy-copy-notes-tampermonkey/main/easy-copy-notes.user.js
++https://greasyfork.org/pl/scripts/609099-easy-copy-notes
+ 
+-Tampermonkey zaproponuje instalację. Aktualizacje przychodzą same (sprawdzane mniej więcej raz na dobę albo od razu przez *Sprawdź aktualizacje* w menu Tampermonkeya).
++Tampermonkey zaproponuje instalację. Aktualizacje przychodzą same z Greasy Fork (sprawdzane mniej więcej raz na dobę albo od razu przez *Sprawdź aktualizacje* w menu Tampermonkeya). Masz skrypt zainstalowany wcześniej z GitHuba? Nic nie musisz robić — najbliższa aktualizacja przełączy go na Greasy Fork.
+ 
+ ### Obsługa
+ 
+diff --git a/easy-copy-notes.user.js b/easy-copy-notes.user.js
+index 43425e3..fe39ce1 100644
+--- a/easy-copy-notes.user.js
++++ b/easy-copy-notes.user.js
+@@ -2,14 +2,18 @@
+ // @name         Easy-copy notes
+ // @name:pl      Notatki łatwokopiowalne
+ // @namespace    https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey
+-// @version      0.2.2
++// @version      0.2.3
+ // @description  Notes panel with one-click copy buttons on every page. Alt+Shift+C opens/closes.
+ // @description:pl Panel z notatkami i przyciskami kopiowania na każdej stronie. Alt+Shift+C otwiera/zamyka.
++// @author       kozlowska-anna
++// @license      MIT
++// @homepageURL  https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey
++// @supportURL   https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey/issues
+ // @match        *://*/*
+ // @noframes
+ // @run-at       document-start
+-// @updateURL    https://raw.githubusercontent.com/kozlowska-anna/easy-copy-notes-tampermonkey/main/easy-copy-notes.user.js
+-// @downloadURL  https://raw.githubusercontent.com/kozlowska-anna/easy-copy-notes-tampermonkey/main/easy-copy-notes.user.js
++// @updateURL    https://update.greasyfork.org/scripts/609099/Easy-copy%20notes.meta.js
++// @downloadURL  https://update.greasyfork.org/scripts/609099/Easy-copy%20notes.user.js
+ // @grant        GM_getValue
+ // @grant        GM_setValue
+ // @grant        GM_setClipboard
+-- 
+2.43.0
+
