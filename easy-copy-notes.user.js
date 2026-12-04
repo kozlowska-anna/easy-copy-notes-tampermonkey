@@ -2,7 +2,7 @@
 // @name         Easy-copy notes
 // @name:pl      Notatki łatwokopiowalne
 // @namespace    https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey
-// @version      0.2.1
+// @version      0.2.2
 // @description  Notes panel with one-click copy buttons on every page. Alt+Shift+C opens/closes.
 // @description:pl Panel z notatkami i przyciskami kopiowania na każdej stronie. Alt+Shift+C otwiera/zamyka.
 // @match        *://*/*
@@ -284,7 +284,8 @@
     if (e.key === 'Enter' && e.ctrlKey && t && t.tagName === 'TEXTAREA' && editingId && formCommit) formCommit();
   }
 
-  ['keydown', 'keyup', 'keypress', 'beforeinput', 'input', 'paste', 'copy', 'cut',
+  // bez 'copy' i 'cut': GM_setClipboard sam wywołuje zdarzenie copy i musi je dostać
+  ['keydown', 'keyup', 'keypress', 'beforeinput', 'input', 'paste',
    'compositionstart', 'compositionupdate', 'compositionend'].forEach((type) => {
     window.addEventListener(type, (e) => {
       if (!e.composedPath().includes(host)) {
