@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Notatki łatwokopiowalne
 // @namespace    ania.notatki
-// @version      0.1.4
+// @version      0.1.5
 // @description  Panel z notatkami i przyciskami kopiowania na każdej stronie. Alt+Shift+C otwiera/zamyka.
 // @match        *://*/*
 // @noframes
@@ -11,6 +11,7 @@
 // @grant        GM_setValue
 // @grant        GM_setClipboard
 // @grant        GM_registerMenuCommand
+// @grant        GM_addValueChangeListener
 // ==/UserScript==
 
 (function () {
@@ -171,14 +172,15 @@
       row.addEventListener('click', doCopy);
       up.addEventListener('click', (e) => {
         e.stopPropagation();
-        const idx = notes.indexOf(n);
+        notes = load();
+        const idx = notes.findIndex(z => z.id === n.id);
         if (idx > 0) { [notes[idx - 1], notes[idx]] = [notes[idx], notes[idx - 1]]; save(); render(); }
       });
       ed.addEventListener('click', (e) => { e.stopPropagation(); editingId = n.id; render(); });
       del.addEventListener('click', (e) => {
         e.stopPropagation();
         if (confirm('Usunąć notatkę „' + (n.title || n.text.slice(0, 30)) + '”?')) {
-          notes = notes.filter(x => x !== n); save(); render();
+          notes = load().filter(x => x.id !== n.id); save(); render();
         }
       });
 
@@ -203,8 +205,13 @@
 
     const commit = () => {
       if (!x.value.trim()) { x.focus(); return; }
-      if (editingId === 'new') notes.unshift({ id: uid(), title: t.value.trim(), text: x.value });
-      else Object.assign(n, { title: t.value.trim(), text: x.value });
+      if (editingId === 'new') (notes = load()).unshift({ id: uid(), title: t.value.trim(), text: x.value });
+      else {
+        notes = load(); // świeży stan — mogła się zmienić w innej karcie
+        const cur = notes.find(z => z.id === editingId);
+        if (cur) Object.assign(cur, { title: t.value.trim(), text: x.value });
+        else notes.unshift({ id: editingId, title: t.value.trim(), text: x.value });
+      }
       save(); editingId = null; render(); search.focus();
     };
     ok.addEventListener('click', commit);
@@ -226,6 +233,7 @@
       try {
         const arr = JSON.parse(x.value);
         if (!Array.isArray(arr)) throw 0;
+        notes = load();
         const have = new Set(notes.map(n => n.title + '\u0000' + n.text));
         let added = 0;
         arr.forEach(a => {
@@ -241,7 +249,7 @@
     x.focus();
   }
 
-  function open() { panel.classList.add('open'); render(); body.scrollTop = 0; const l = root.querySelector('.list'); if (l) l.scrollTop = 0; search.focus(); search.select(); }
+  function open() { notes = load(); panel.classList.add('open'); render(); body.scrollTop = 0; const l = root.querySelector('.list'); if (l) l.scrollTop = 0; search.focus(); search.select(); }
   function close() { panel.classList.remove('open'); editingId = null; importMode = false; }
   function toggle() { panel.classList.contains('open') ? close() : open(); }
 
@@ -279,6 +287,14 @@
   GM_registerMenuCommand('Otwórz notatki (Alt+Shift+C)', open);
   GM_registerMenuCommand('Pokaż/ukryj przycisk 📋', () => { GM_setValue(FAB_KEY, !GM_getValue(FAB_KEY, true)); applyFab(); });
   applyFab();
+
+  // synchronizacja między kartami: zmiana w innej karcie od razu odświeża tę
+  GM_addValueChangeListener(KEY, (name, oldV, newV, remote) => {
+    if (!remote) return;
+    notes = load();
+    if (panel.classList.contains('open') && !editingId && !importMode) render();
+  });
+  GM_addValueChangeListener(FAB_KEY, () => applyFab());
 
   document.documentElement.appendChild(host);
 })();
