@@ -41,7 +41,7 @@ Do not keep passwords or keys here — this is not a password manager.
 
 ## Polski
 
-Skrypt do Tampermonkeya, który na każdej karcie przeglądsarki dodaje panel z notatkami i przyciskami kopiowania jednym kliknięciem.
+Skrypt do Tampermonkeya, który na każdej karcie przeglądarki dodaje panel z notatkami i przyciskami kopiowania jednym kliknięciem.
 
 ### Instalacja
 
