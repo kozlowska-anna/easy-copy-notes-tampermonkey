@@ -35,10 +35,6 @@ Notes are stored locally in Tampermonkey on each computer — **not** in this re
 
 Do not keep passwords or keys here — this is not a password manager.
 
-### Upgrading from 0.1.x (old name „Notatki łatwokopiowalne”)
-
-Version 0.2.0 has a new name, so Tampermonkey installs it as a separate script and the old one stops updating. To keep your notes: in the old script click ⇩ (export), install the new one from the link above, click ⇧ (import) and paste, then remove the old script in Tampermonkey.
-
 ---
 
 <a id="polski"></a>
@@ -76,6 +72,3 @@ Notatki są zapisane lokalnie w Tampermonkeyu na danym komputerze — **nie** w 
 
 Nie trzymaj tu haseł ani kluczy — to nie jest menedżer haseł.
 
-### Przejście z wersji 0.1.x (stara nazwa „Notatki łatwokopiowalne”)
-
-Wersja 0.2.0 ma nową nazwę, więc Tampermonkey instaluje ją jako osobny skrypt, a stary przestaje się aktualizować. Żeby zachować notatki: w starym skrypcie kliknij ⇩ (eksport), zainstaluj nowy z linku wyżej, kliknij ⇧ (import) i wklej, a potem usuń stary skrypt w Tampermonkeyu.
