@@ -35,7 +35,7 @@ Notes are stored locally in Tampermonkey on each computer — **not** in this re
 
 Do not keep passwords or keys here — this is not a password manager.
 
-*Made with the help of [Claude](https://claude.ai) (Anthropic).*
+*🤝 Idea, design and real-life testing: [kozlowska-anna](https://github.com/kozlowska-anna). Code written in tandem with [Claude](https://claude.ai) by Anthropic — one coffee break and a few bug hunts at a time.*
 
 ---
 
@@ -74,4 +74,4 @@ Notatki są zapisane lokalnie w Tampermonkeyu na danym komputerze — **nie** w 
 
 Nie trzymaj tu haseł ani kluczy — to nie jest menedżer haseł.
 
-*Skrypt powstał przy pomocy [Claude](https://claude.ai) (Anthropic).*
+*🤝 Pomysł, projekt i testy w prawdziwej pracy: [kozlowska-anna](https://github.com/kozlowska-anna). Kod pisany w duecie z [Claude](https://claude.ai) od Anthropic — przerwa na kawę, polowanie na błąd i tak w kółko.*
