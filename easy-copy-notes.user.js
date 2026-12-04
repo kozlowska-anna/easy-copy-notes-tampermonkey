@@ -2,11 +2,12 @@
 // @name         Easy-copy notes
 // @name:pl      Notatki łatwokopiowalne
 // @namespace    https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey
-// @version      0.2.0
+// @version      0.2.1
 // @description  Notes panel with one-click copy buttons on every page. Alt+Shift+C opens/closes.
 // @description:pl Panel z notatkami i przyciskami kopiowania na każdej stronie. Alt+Shift+C otwiera/zamyka.
 // @match        *://*/*
 // @noframes
+// @run-at       document-start
 // @updateURL    https://raw.githubusercontent.com/kozlowska-anna/easy-copy-notes-tampermonkey/main/easy-copy-notes.user.js
 // @downloadURL  https://raw.githubusercontent.com/kozlowska-anna/easy-copy-notes-tampermonkey/main/easy-copy-notes.user.js
 // @grant        GM_getValue
@@ -25,6 +26,7 @@
   let notes = load();
   let editingId = null;   // null = lista, 'new' = nowa, id = edycja
   let importMode = false;
+  let formCommit = null;
 
   function load() {
     try {
@@ -218,7 +220,7 @@
     };
     ok.addEventListener('click', commit);
     cancel.addEventListener('click', () => { editingId = null; render(); });
-    x.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.ctrlKey) commit(); });
+    formCommit = commit;
     (editingId === 'new' ? x : t).focus();
   }
 
@@ -251,7 +253,7 @@
     x.focus();
   }
 
-  function open() { notes = load(); panel.classList.add('open'); render(); body.scrollTop = 0; const l = root.querySelector('.list'); if (l) l.scrollTop = 0; search.focus(); search.select(); }
+  function open() { attach(); notes = load(); panel.classList.add('open'); render(); body.scrollTop = 0; const l = root.querySelector('.list'); if (l) l.scrollTop = 0; search.focus(); search.select(); }
   function close() { panel.classList.remove('open'); editingId = null; importMode = false; }
   function toggle() { panel.classList.contains('open') ? close() : open(); }
 
@@ -263,14 +265,43 @@
       .then(() => { flash(e.currentTarget || $('.exp')); info.textContent = 'Eksport w schowku'; });
   });
   $('.imp').addEventListener('click', () => { editingId = null; importMode = true; render(); });
-  search.addEventListener('input', render);
-  search.addEventListener('keydown', (e) => {
-    if (e.key === 'Enter') {
+  // --- izolacja od strony ---
+  // Niektóre strony (np. ChatGPT) łapią klawisze i wklejanie z całego dokumentu
+  // i przerzucają je do swojego pola. Skrypt startuje przed stroną (document-start),
+  // więc jego nasłuch na window w fazie capture jest pierwszy: zdarzenia z panelu
+  // obsługujemy sami i nie przepuszczamy dalej. Domyślna akcja (wpisanie znaku,
+  // wklejenie) dzieje się normalnie, bo nie robimy preventDefault.
+  const isToggle = (e) => e.altKey && e.shiftKey && (e.key === 'C' || e.key === 'c' || e.code === 'KeyC');
+
+  function onPanelKeydown(e, t) {
+    if (isToggle(e)) { e.preventDefault(); toggle(); return; }
+    if (e.key === 'Escape') { close(); return; }
+    if (t === search && e.key === 'Enter') {
       const first = filtered()[0];
       if (first) copy(first.text).then(() => { info.textContent = 'Skopiowano: ' + (first.title || first.text.slice(0, 30)); setTimeout(close, 500); });
+      return;
     }
+    if (e.key === 'Enter' && e.ctrlKey && t && t.tagName === 'TEXTAREA' && editingId && formCommit) formCommit();
+  }
+
+  ['keydown', 'keyup', 'keypress', 'beforeinput', 'input', 'paste', 'copy', 'cut',
+   'compositionstart', 'compositionupdate', 'compositionend'].forEach((type) => {
+    window.addEventListener(type, (e) => {
+      if (!e.composedPath().includes(host)) {
+        if (type === 'keydown' && isToggle(e)) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); }
+        return;
+      }
+      const t = root.activeElement; // shadow jest zamknięty — cel bierzemy z aktywnego elementu
+      if (type === 'keydown') onPanelKeydown(e, t);
+      if (type === 'input' && t === search) render();
+      e.stopImmediatePropagation();
+    }, true);
   });
-  panel.addEventListener('keydown', (e) => { if (e.key === 'Escape') { e.stopPropagation(); close(); } });
+
+  // kliknięcia i fokus w panelu nie wychodzą do strony (żeby nie kradła fokusu)
+  ['mousedown', 'mouseup', 'click', 'pointerdown', 'pointerup', 'focusin', 'focusout'].forEach((type) => {
+    host.addEventListener(type, (e) => e.stopPropagation());
+  });
 
   // klik poza panelem zamyka listę (ale nie w trakcie edycji/importu — żeby nie zgubić wpisanego tekstu)
   document.addEventListener('mousedown', (e) => {
@@ -278,11 +309,6 @@
     if (!e.composedPath().includes(host)) close();
   }, true);
 
-  document.addEventListener('keydown', (e) => {
-    if (e.altKey && e.shiftKey && (e.key === 'C' || e.key === 'c' || e.code === 'KeyC')) {
-      e.preventDefault(); toggle();
-    }
-  }, true);
 
   // ukrywanie/pokazywanie pływającego przycisku z menu Tampermonkey
   function applyFab() { fab.classList.toggle('hidden', !GM_getValue(FAB_KEY, true)); }
@@ -298,5 +324,10 @@
   });
   GM_addValueChangeListener(FAB_KEY, () => applyFab());
 
-  document.documentElement.appendChild(host);
+  // przy document-start strony jeszcze nie ma — doczep panel, gdy się pojawi,
+  // i doczep ponownie, jeśli strona (np. przy przeładowaniu widoku) go usunie
+  function attach() { if (!host.isConnected && document.body) document.documentElement.appendChild(host); }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach);
+  else attach();
+  setInterval(attach, 2000);
 })();
