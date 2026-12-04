@@ -10,7 +10,7 @@ A Tampermonkey userscript that adds a notes panel with one-click copy buttons to
 
 Open this link in a browser with Tampermonkey installed:
 
-https://raw.githubusercontent.com/kozlowska-anna/notatki-tampermonkey/main/notatki.user.js
+https://raw.githubusercontent.com/kozlowska-anna/easy-copy-notes-tampermonkey/main/notatki.user.js
 
 Tampermonkey will offer to install it. Updates arrive automatically (checked about once a day, or right away via *Check for updates* in the Tampermonkey menu).
 
@@ -47,7 +47,7 @@ Skrypt do Tampermonkeya, który na każdej stronie dodaje panel z notatkami i pr
 
 Otwórz ten link w przeglądarce z zainstalowanym Tampermonkeyem:
 
-https://raw.githubusercontent.com/kozlowska-anna/notatki-tampermonkey/main/notatki.user.js
+https://raw.githubusercontent.com/kozlowska-anna/easy-copy-notes-tampermonkey/main/notatki.user.js
 
 Tampermonkey zaproponuje instalację. Aktualizacje przychodzą same (sprawdzane mniej więcej raz na dobę albo od razu przez *Sprawdź aktualizacje* w menu Tampermonkeya).
 

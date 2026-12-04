@@ -1,12 +1,12 @@
 // ==UserScript==
 // @name         Notatki łatwokopiowalne
 // @namespace    ania.notatki
-// @version      0.1.5
+// @version      0.1.6
 // @description  Panel z notatkami i przyciskami kopiowania na każdej stronie. Alt+Shift+C otwiera/zamyka.
 // @match        *://*/*
 // @noframes
-// @updateURL    https://raw.githubusercontent.com/kozlowska-anna/notatki-tampermonkey/main/notatki.user.js
-// @downloadURL  https://raw.githubusercontent.com/kozlowska-anna/notatki-tampermonkey/main/notatki.user.js
+// @updateURL    https://raw.githubusercontent.com/kozlowska-anna/easy-copy-notes-tampermonkey/main/notatki.user.js
+// @downloadURL  https://raw.githubusercontent.com/kozlowska-anna/easy-copy-notes-tampermonkey/main/notatki.user.js
 // @grant        GM_getValue
 // @grant        GM_setValue
 // @grant        GM_setClipboard
