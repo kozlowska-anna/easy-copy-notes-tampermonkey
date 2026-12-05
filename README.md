@@ -22,7 +22,9 @@ Tampermonkey will offer to install it. Updates arrive automatically from Greasy 
 | ⧉ or click on a row | copy the note |
 | search + `Enter` | copy the first match and close |
 | ＋ ✎ ↑ ↓ 🗑 | add, edit, move up, move down, delete |
-| ⇩ / ⇧ | export / import (JSON) |
+| 💾 | save all notes to a `.json` file on disk |
+| ⇩ | copy all notes as JSON to the clipboard |
+| ⇧ | import — from a `.json` file (📂) or pasted JSON |
 | `Esc` or click outside | close |
 
 - Notes sync instantly between open tabs.
@@ -32,7 +34,7 @@ Tampermonkey will offer to install it. Updates arrive automatically from Greasy 
 
 ### Where are my notes?
 
-Notes are stored locally in Tampermonkey on each computer — **not** in this repository. To move them to another computer, use export (⇩) and import (⇧). Export now and then as a backup: reinstalling Tampermonkey or clearing browser data deletes them.
+Notes are stored locally in Tampermonkey on each computer — **not** in this repository. To move them to another computer, save them to a file (💾) and import it there (⇧ → 📂). Save a file now and then as a backup: reinstalling Tampermonkey or clearing browser data deletes them.
 
 Do not keep passwords or keys here — this is not a password manager.
 
@@ -62,7 +64,9 @@ Tampermonkey zaproponuje instalację. Aktualizacje przychodzą same z Greasy For
 | ⧉ lub klik w wiersz | kopiuj notatkę |
 | wyszukiwanie + `Enter` | kopiuje pierwszy wynik i zamyka |
 | ＋ ✎ ↑ ↓ 🗑 | dodaj, edytuj, przesuń wyżej, przesuń niżej, usuń |
-| ⇩ / ⇧ | eksport / import (JSON) |
+| 💾 | zapisz wszystkie notatki do pliku `.json` na dysku |
+| ⇩ | skopiuj wszystkie notatki jako JSON do schowka |
+| ⇧ | import — z pliku `.json` (📂) albo wklejony JSON |
 | `Esc` albo klik obok | zamknij |
 
 - Notatki synchronizują się od razu między otwartymi kartami.
@@ -72,7 +76,7 @@ Tampermonkey zaproponuje instalację. Aktualizacje przychodzą same z Greasy For
 
 ### Gdzie są moje notatki?
 
-Notatki są zapisane lokalnie w Tampermonkeyu na danym komputerze — **nie** w tym repozytorium. Do przeniesienia na inny komputer służy eksport (⇩) i import (⇧). Rób czasem eksport jako kopię zapasową: reinstalacja Tampermonkeya albo wyczyszczenie danych przeglądarki je kasuje.
+Notatki są zapisane lokalnie w Tampermonkeyu na danym komputerze — **nie** w tym repozytorium. Żeby przenieść je na inny komputer, zapisz je do pliku (💾) i zaimportuj tam (⇧ → 📂). Zapisuj czasem plik jako kopię zapasową: reinstalacja Tampermonkeya albo wyczyszczenie danych przeglądarki je kasuje.
 
 Nie trzymaj tu haseł ani kluczy — to nie jest menedżer haseł.
 

@@ -2,7 +2,7 @@
 // @name         Easy-copy notes
 // @name:pl      Notatki łatwokopiowalne
 // @namespace    https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey
-// @version      0.2.7
+// @version      0.2.8
 // @description  Notes panel with one-click copy buttons on every page. Alt+Shift+C opens/closes.
 // @description:pl Panel z notatkami i przyciskami kopiowania na każdej stronie. Alt+Shift+C otwiera/zamyka.
 // @author       kozlowska-anna
@@ -144,8 +144,9 @@
     <div class="foot">
       <span class="info"></span>
       <span>
-        <button class="ib exp" title="Eksport: kopiuje wszystkie notatki jako JSON">⇩</button>
-        <button class="ib imp" title="Import z JSON">⇧</button>
+        <button class="ib save" title="Zapisz notatki do pliku .json na dysku">💾</button>
+        <button class="ib exp" title="Eksport: kopiuje wszystkie notatki jako JSON do schowka">⇩</button>
+        <button class="ib imp" title="Import: z pliku albo wklejony JSON">⇧</button>
       </span>
     </div>
   </div>
@@ -275,31 +276,59 @@
     (editingId === 'new' ? x : t).focus();
   }
 
+  // dopisuje notatki z JSON (pomija takie, które już są)
+  function importJson(textJson) {
+    try {
+      const arr = JSON.parse(textJson);
+      if (!Array.isArray(arr)) throw 0;
+      notes = load();
+      const have = new Set(notes.map(n => n.title + '\u0000' + n.text));
+      let added = 0;
+      arr.forEach(a => {
+        if (!a || typeof a.text !== 'string') return;
+        const k = (a.title || '') + '\u0000' + a.text;
+        if (have.has(k)) return;
+        notes.push({ id: uid(), title: a.title || '', text: a.text, color: COLORS[a.color] ? a.color : '' }); have.add(k); added++;
+      });
+      save(); importMode = false; render(); info.textContent = 'Dodano ' + added;
+    } catch (e) { alert('To nie wygląda na eksport notatek (JSON).'); }
+  }
+
+  function exportJson() {
+    return JSON.stringify(notes.map(({ title, text, color }) => (color ? { title, text, color } : { title, text })), null, 2);
+  }
+
+  // zapis do pliku easy-copy-notes-RRRR-MM-DD.json (trafia do folderu Pobrane)
+  function saveFile() {
+    notes = load();
+    const d = new Date(), p2 = (v) => String(v).padStart(2, '0');
+    const name = 'easy-copy-notes-' + d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + '.json';
+    const url = URL.createObjectURL(new Blob([exportJson()], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = name; a.style.display = 'none';
+    root.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    info.textContent = 'Zapisano ' + name;
+  }
+
   function renderImport() {
     const form = el('div', 'form');
-    const x = el('textarea'); x.placeholder = 'Wklej JSON z eksportu';
+    const x = el('textarea'); x.placeholder = 'Wklej JSON z eksportu albo wybierz plik 📂';
     const btns = el('div', 'btns');
+    const file = el('input'); file.type = 'file'; file.accept = '.json,application/json'; file.style.display = 'none';
+    const pick = el('button', 'ib', '📂'); pick.title = 'Wczytaj z pliku .json';
+    const spacer = el('span'); spacer.style.flex = '1';
     const cancel = el('button', 'ib', '✕'); cancel.title = 'Anuluj';
     const ok = el('button', 'ib copy', '✔'); ok.title = 'Importuj (dopisuje, nie kasuje)';
-    btns.append(cancel, ok);
+    btns.append(pick, spacer, cancel, ok, file);
     form.append(x, btns);
     body.append(form);
-    ok.addEventListener('click', () => {
-      try {
-        const arr = JSON.parse(x.value);
-        if (!Array.isArray(arr)) throw 0;
-        notes = load();
-        const have = new Set(notes.map(n => n.title + '\u0000' + n.text));
-        let added = 0;
-        arr.forEach(a => {
-          if (!a || typeof a.text !== 'string') return;
-          const k = (a.title || '') + '\u0000' + a.text;
-          if (have.has(k)) return;
-          notes.push({ id: uid(), title: a.title || '', text: a.text, color: COLORS[a.color] ? a.color : '' }); have.add(k); added++;
-        });
-        save(); importMode = false; render(); info.textContent = 'Dodano ' + added;
-      } catch (e) { alert('To nie wygląda na eksport notatek (JSON).'); }
+    pick.addEventListener('click', () => file.click());
+    file.addEventListener('change', () => {
+      const f = file.files && file.files[0];
+      if (f) f.text().then(importJson);
     });
+    ok.addEventListener('click', () => importJson(x.value));
     cancel.addEventListener('click', () => { importMode = false; render(); });
     x.focus();
   }
@@ -312,9 +341,10 @@
   $('.close').addEventListener('click', close);
   $('.add').addEventListener('click', () => { importMode = false; editingId = 'new'; render(); });
   $('.exp').addEventListener('click', (e) => {
-    copy(JSON.stringify(notes.map(({ title, text, color }) => (color ? { title, text, color } : { title, text })), null, 2))
+    copy(exportJson())
       .then(() => { flash(e.currentTarget || $('.exp')); info.textContent = 'Eksport w schowku'; });
   });
+  $('.save').addEventListener('click', saveFile);
   $('.imp').addEventListener('click', () => { editingId = null; importMode = true; render(); });
   // --- izolacja od strony ---
   // Niektóre strony (np. ChatGPT) łapią klawisze i wklejanie z całego dokumentu
