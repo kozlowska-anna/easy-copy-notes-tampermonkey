@@ -27,6 +27,7 @@ Tampermonkey will offer to install it. Updates arrive automatically from Greasy 
 
 - Notes sync instantly between open tabs.
 - The 📋 button can be hidden from the Tampermonkey menu — the shortcut still works.
+- Notes can have one of 5 pastel colors — pick it when adding or editing (✎).
 - Light and dark theme follow the system setting.
 
 ### Where are my notes?
@@ -66,6 +67,7 @@ Tampermonkey zaproponuje instalację. Aktualizacje przychodzą same z Greasy For
 
 - Notatki synchronizują się od razu między otwartymi kartami.
 - Przycisk 📋 można ukryć w menu Tampermonkeya — skrót dalej działa.
+- Notatki mogą mieć jeden z 5 pastelowych kolorów — wybierasz go przy dodawaniu lub edycji (✎).
 - Jasny i ciemny wygląd zależnie od ustawień systemu.
 
 ### Gdzie są moje notatki?

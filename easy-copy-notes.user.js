@@ -2,7 +2,7 @@
 // @name         Easy-copy notes
 // @name:pl      Notatki łatwokopiowalne
 // @namespace    https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey
-// @version      0.2.3
+// @version      0.2.4
 // @description  Notes panel with one-click copy buttons on every page. Alt+Shift+C opens/closes.
 // @description:pl Panel z notatkami i przyciskami kopiowania na każdej stronie. Alt+Shift+C otwiera/zamyka.
 // @author       kozlowska-anna
@@ -31,6 +31,15 @@
   let editingId = null;   // null = lista, 'new' = nowa, id = edycja
   let importMode = false;
   let formCommit = null;
+
+  // 5 pastelowych kolorów notatek (klucz zapisywany w notatce → kolor)
+  const COLORS = {
+    roz:     ['#F7B8C8', 'Róż'],
+    zolty:   ['#F9E58C', 'Żółty'],
+    mieta:   ['#A8E3C4', 'Mięta'],
+    blekit:  ['#A9D0F5', 'Błękit'],
+    lawenda: ['#CDBDF2', 'Lawenda'],
+  };
 
   function load() {
     try {
@@ -107,6 +116,18 @@
   .foot { display:flex; justify-content:space-between; align-items:center; gap:4px;
           padding:6px 10px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
   .btns { display:flex; gap:4px; justify-content:flex-end; }
+  .row.col { background:color-mix(in srgb, var(--c) 45%, transparent); box-shadow:inset 4px 0 0 var(--c); }
+  .row.col:hover { background:color-mix(in srgb, var(--c) 70%, transparent); }
+  @media (prefers-color-scheme: dark) {
+    .row.col { background:color-mix(in srgb, var(--c) 18%, transparent); }
+    .row.col:hover { background:color-mix(in srgb, var(--c) 30%, transparent); }
+  }
+  .colors { display:flex; gap:8px; align-items:center; padding:2px 2px; }
+  .sw { width:22px; height:22px; border-radius:50%; cursor:pointer; padding:0;
+        border:1px solid var(--line); background:var(--c, transparent); color:var(--muted);
+        font-size:12px; line-height:1; display:inline-flex; align-items:center; justify-content:center; }
+  .sw:hover { transform:scale(1.12); }
+  .sw.on { outline:2px solid var(--accent); outline-offset:2px; }
 </style>
 <div class="wrap">
   <button class="fab" title="Notatki (Alt+Shift+C)">📋</button>
@@ -163,6 +184,7 @@
     items.forEach((n, i) => {
       const row = el('div', 'row');
       row.title = n.text;
+      if (COLORS[n.color]) { row.classList.add('col'); row.style.setProperty('--c', COLORS[n.color][0]); }
       const txt = el('div', 'txt');
       txt.append(el('div', 't', n.title || n.text.split('\n')[0]));
       if (n.title) txt.append(el('div', 'p', n.text.replace(/\s+/g, ' ')));
@@ -199,7 +221,7 @@
   }
 
   function renderForm() {
-    const n = editingId === 'new' ? { title: '', text: '' } : notes.find(x => x.id === editingId);
+    const n = editingId === 'new' ? { title: '', text: '', color: '' } : notes.find(x => x.id === editingId);
     if (!n) { editingId = null; return render(); }
     const form = el('div', 'form');
     const t = el('input'); t.placeholder = 'Nazwa (opcjonalnie)'; t.value = n.title;
@@ -208,17 +230,29 @@
     const cancel = el('button', 'ib', '✕'); cancel.title = 'Anuluj';
     const ok = el('button', 'ib copy', '✔'); ok.title = 'Zapisz (Ctrl+Enter)';
     btns.append(cancel, ok);
-    form.append(t, x, btns);
+    let color = COLORS[n.color] ? n.color : '';
+    const colors = el('div', 'colors');
+    [''].concat(Object.keys(COLORS)).forEach((key) => {
+      const sw = el('button', 'sw' + (key === color ? ' on' : ''), key ? '' : '∅');
+      sw.title = key ? COLORS[key][1] : 'Bez koloru';
+      if (key) sw.style.setProperty('--c', COLORS[key][0]);
+      sw.addEventListener('click', () => {
+        color = key;
+        colors.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b === sw));
+      });
+      colors.append(sw);
+    });
+    form.append(t, x, colors, btns);
     body.append(form);
 
     const commit = () => {
       if (!x.value.trim()) { x.focus(); return; }
-      if (editingId === 'new') (notes = load()).unshift({ id: uid(), title: t.value.trim(), text: x.value });
+      if (editingId === 'new') (notes = load()).unshift({ id: uid(), title: t.value.trim(), text: x.value, color });
       else {
         notes = load(); // świeży stan — mogła się zmienić w innej karcie
         const cur = notes.find(z => z.id === editingId);
-        if (cur) Object.assign(cur, { title: t.value.trim(), text: x.value });
-        else notes.unshift({ id: editingId, title: t.value.trim(), text: x.value });
+        if (cur) Object.assign(cur, { title: t.value.trim(), text: x.value, color });
+        else notes.unshift({ id: editingId, title: t.value.trim(), text: x.value, color });
       }
       save(); editingId = null; render(); search.focus();
     };
@@ -248,7 +282,7 @@
           if (!a || typeof a.text !== 'string') return;
           const k = (a.title || '') + '\u0000' + a.text;
           if (have.has(k)) return;
-          notes.push({ id: uid(), title: a.title || '', text: a.text }); have.add(k); added++;
+          notes.push({ id: uid(), title: a.title || '', text: a.text, color: COLORS[a.color] ? a.color : '' }); have.add(k); added++;
         });
         save(); importMode = false; render(); info.textContent = 'Dodano ' + added;
       } catch (e) { alert('To nie wygląda na eksport notatek (JSON).'); }
@@ -265,7 +299,7 @@
   $('.close').addEventListener('click', close);
   $('.add').addEventListener('click', () => { importMode = false; editingId = 'new'; render(); });
   $('.exp').addEventListener('click', (e) => {
-    copy(JSON.stringify(notes.map(({ title, text }) => ({ title, text })), null, 2))
+    copy(JSON.stringify(notes.map(({ title, text, color }) => (color ? { title, text, color } : { title, text })), null, 2))
       .then(() => { flash(e.currentTarget || $('.exp')); info.textContent = 'Eksport w schowku'; });
   });
   $('.imp').addEventListener('click', () => { editingId = null; importMode = true; render(); });
