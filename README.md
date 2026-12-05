@@ -1,4 +1,4 @@
-# Easy-copy notes — notatki łatwokopiowalne
+# Easy-copy notes
 
 *English below · [Polska wersja niżej](#polski)*
 
