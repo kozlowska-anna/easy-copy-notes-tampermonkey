@@ -2,7 +2,7 @@
 // @name         Easy-copy notes
 // @name:pl      Notatki łatwokopiowalne
 // @namespace    https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey
-// @version      0.2.4
+// @version      0.2.5
 // @description  Notes panel with one-click copy buttons on every page. Alt+Shift+C opens/closes.
 // @description:pl Panel z notatkami i przyciskami kopiowania na każdej stronie. Alt+Shift+C otwiera/zamyka.
 // @author       kozlowska-anna
@@ -116,10 +116,13 @@
   .foot { display:flex; justify-content:space-between; align-items:center; gap:4px;
           padding:6px 10px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
   .btns { display:flex; gap:4px; justify-content:flex-end; }
-  .row.col { background:color-mix(in srgb, var(--c) 45%, transparent); box-shadow:inset 4px 0 0 var(--c); }
-  .row.col:hover { background:color-mix(in srgb, var(--c) 70%, transparent); }
+  /* tryb jasny: kolorowa ramka; tryb ciemny: delikatne wypełnienie + pasek z lewej */
+  .row { margin-bottom:4px; }
+  .row.col { box-shadow:inset 0 0 0 2px var(--c); }
+  .row.col:hover { background:var(--hover); }
   @media (prefers-color-scheme: dark) {
-    .row.col { background:color-mix(in srgb, var(--c) 18%, transparent); }
+    .row { margin-bottom:0; }
+    .row.col { background:color-mix(in srgb, var(--c) 18%, transparent); box-shadow:inset 4px 0 0 var(--c); }
     .row.col:hover { background:color-mix(in srgb, var(--c) 30%, transparent); }
   }
   .colors { display:flex; gap:8px; align-items:center; padding:2px 2px; }
