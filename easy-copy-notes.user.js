@@ -2,7 +2,7 @@
 // @name         Easy-copy notes
 // @name:pl      Notatki łatwokopiowalne
 // @namespace    https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey
-// @version      0.2.5
+// @version      0.2.6
 // @description  Notes panel with one-click copy buttons on every page. Alt+Shift+C opens/closes.
 // @description:pl Panel z notatkami i przyciskami kopiowania na każdej stronie. Alt+Shift+C otwiera/zamyka.
 // @author       kozlowska-anna
@@ -250,14 +250,16 @@
 
     const commit = () => {
       if (!x.value.trim()) { x.focus(); return; }
-      if (editingId === 'new') (notes = load()).unshift({ id: uid(), title: t.value.trim(), text: x.value, color });
+      const wasNew = editingId === 'new';
+      if (wasNew) (notes = load()).push({ id: uid(), title: t.value.trim(), text: x.value, color });
       else {
         notes = load(); // świeży stan — mogła się zmienić w innej karcie
         const cur = notes.find(z => z.id === editingId);
         if (cur) Object.assign(cur, { title: t.value.trim(), text: x.value, color });
-        else notes.unshift({ id: editingId, title: t.value.trim(), text: x.value, color });
+        else notes.push({ id: editingId, title: t.value.trim(), text: x.value, color });
       }
       save(); editingId = null; render(); search.focus();
+      if (wasNew) { const l = root.querySelector('.list'); if (l) l.scrollTop = l.scrollHeight; } // pokaż nową notatkę na dole
     };
     ok.addEventListener('click', commit);
     cancel.addEventListener('click', () => { editingId = null; render(); });
