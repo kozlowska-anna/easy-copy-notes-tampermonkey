@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Easy-copy notes
 // @namespace    https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey
-// @version      0.4.4
+// @version      0.5.0
 // @description  Notes panel on every page — click a note to copy it. Alt+Shift+C opens/closes.
 // @description:pl Panel z notatkami na każdej stronie — kliknij notatkę, aby ją skopiować. Alt+Shift+C otwiera/zamyka.
 // @author       kozlowska-anna
@@ -25,8 +25,16 @@
 
   const KEY = 'notatki';
   const FAB_KEY = 'pokazPrzycisk';
+  const BACKUP_KEY = 'notatki_kopia'; // surowa kopia magazynu, gdy coś było nie do odczytania
 
-  let notes = load();
+  // limity importu — chronią kartę przed zamrożeniem i magazyn przed przepełnieniem
+  const MAX_IMPORT_CHARS = 5 * 1024 * 1024;
+  const MAX_NOTES = 5000;
+  const MAX_FIELD = 100000;
+
+  let notes = [];
+  let storageBroken = false; // true = magazyn nieczytelny → zapis zablokowany, żeby go nie nadpisać
+  let isDirty = () => false;  // czy formularz ma niezapisane zmiany
   let editingId = null;   // null = lista, 'new' = nowa, id = edycja
   let importMode = false;
   let formCommit = null;
@@ -42,7 +50,12 @@
       clickToCopy: 'Click to copy:', up: 'Move up', down: 'Move down', edit: 'Edit', del: 'Delete',
       copied: 'Copied: ', confirmDel: (t) => 'Delete note “' + t + '”?',
       name: 'Name (optional)', text: 'Text to copy', cancel: 'Cancel', saveNote: 'Save (Ctrl+Enter)', noColor: 'No color',
-      added: (n) => 'Added ' + n, badJson: 'This doesn’t look like a notes export (JSON).', savedAs: 'Saved ',
+      added: (n, skipped) => 'Added ' + n + (skipped ? ', skipped ' + skipped : ''), badJson: 'This doesn’t look like a notes export (JSON).', savedAs: 'Downloading ',
+      tooBig: 'This file is too big to import (max 5 MB, 5000 notes).', saveFailed: 'Couldn’t save notes — browser storage may be full. Nothing was changed.',
+      broken: 'Your saved notes couldn’t be read. To protect them, saving is paused. A raw copy was kept.',
+      copyRaw: 'Copy raw data to the clipboard', rawCopied: 'Raw data copied', reset: 'Start with an empty list (the raw copy stays)',
+      confirmReset: 'Start with an empty list? The unreadable data stays as a backup copy.', discard: 'Discard unsaved changes?',
+      dialog: 'Easy-copy notes', status: 'Status',
       pastePh: 'Paste JSON from an export or pick a file 📂', pick: 'Load from a .json file', doImport: 'Import (adds, never deletes)',
       exported: 'Export copied to clipboard', menuOpen: 'Open notes (Alt+Shift+C)', menuFab: 'Show/hide the notes button',
       colors: { roz: 'Pink', zolty: 'Yellow', mieta: 'Mint', blekit: 'Blue', lawenda: 'Lavender' },
@@ -55,7 +68,12 @@
       clickToCopy: 'Kliknij, aby skopiować:', up: 'Wyżej', down: 'Niżej', edit: 'Edytuj', del: 'Usuń',
       copied: 'Skopiowano: ', confirmDel: (t) => 'Usunąć notatkę „' + t + '”?',
       name: 'Nazwa (opcjonalnie)', text: 'Tekst do kopiowania', cancel: 'Anuluj', saveNote: 'Zapisz (Ctrl+Enter)', noColor: 'Bez koloru',
-      added: (n) => 'Dodano ' + n, badJson: 'To nie wygląda na eksport notatek (JSON).', savedAs: 'Zapisano ',
+      added: (n, skipped) => 'Dodano ' + n + (skipped ? ', pominięto ' + skipped : ''), badJson: 'To nie wygląda na eksport notatek (JSON).', savedAs: 'Pobieranie ',
+      tooBig: 'Ten plik jest za duży do importu (maks. 5 MB, 5000 notatek).', saveFailed: 'Nie udało się zapisać notatek — pamięć przeglądarki może być pełna. Nic nie zmieniono.',
+      broken: 'Nie da się odczytać zapisanych notatek. Żeby ich nie nadpisać, zapis jest wstrzymany. Zachowano surową kopię.',
+      copyRaw: 'Skopiuj surowe dane do schowka', rawCopied: 'Surowe dane w schowku', reset: 'Zacznij od pustej listy (surowa kopia zostaje)',
+      confirmReset: 'Zacząć od pustej listy? Nieczytelne dane zostaną jako kopia zapasowa.', discard: 'Odrzucić niezapisane zmiany?',
+      dialog: 'Easy-copy notes', status: 'Status',
       pastePh: 'Wklej JSON z eksportu albo wybierz plik 📂', pick: 'Wczytaj z pliku .json', doImport: 'Importuj (dopisuje, nie kasuje)',
       exported: 'Eksport w schowku', menuOpen: 'Otwórz notatki (Alt+Shift+C)', menuFab: 'Pokaż/ukryj przycisk notatek',
       colors: { roz: 'Róż', zolty: 'Żółty', mieta: 'Mięta', blekit: 'Błękit', lawenda: 'Lawenda' },
@@ -71,15 +89,58 @@
     blekit:  ['#A9D0F5', T.colors.blekit],
     lawenda: ['#CDBDF2', T.colors.lawenda],
   };
+  notes = load();
+
+  // jedna notatka → poprawny rekord albo null (nie przyjmujemy niczego, co nie jest zwykłym tekstem)
+  function sanitize(a) {
+    if (!a || typeof a !== 'object' || Array.isArray(a) || typeof a.text !== 'string') return null;
+    if (a.title != null && typeof a.title !== 'string') return null;
+    return {
+      id: typeof a.id === 'string' && a.id ? a.id : uid(),
+      title: a.title || '',
+      text: a.text,
+      color: typeof a.color === 'string' && COLORS[a.color] ? a.color : '',
+    };
+  }
+
+  function keepBackup(raw) {
+    try {
+      const str = typeof raw === 'string' ? raw : JSON.stringify(raw);
+      if (str != null && GM_getValue(BACKUP_KEY, null) !== str) GM_setValue(BACKUP_KEY, str);
+    } catch (e) { /* kopia to tylko zabezpieczenie */ }
+  }
 
   function load() {
+    let raw;
     try {
-      const v = GM_getValue(KEY, '[]');
-      const arr = typeof v === 'string' ? JSON.parse(v) : v;
-      return Array.isArray(arr) ? arr : [];
-    } catch (e) { return []; }
+      raw = GM_getValue(KEY, '[]');
+      const arr = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      if (!Array.isArray(arr)) throw new Error('not an array');
+      const clean = arr.map(sanitize).filter(Boolean);
+      if (clean.length !== arr.length) keepBackup(raw); // wadliwe rekordy pomijamy, ale oryginał zostaje
+      storageBroken = false;
+      return clean;
+    } catch (e) {
+      keepBackup(raw);
+      storageBroken = true;
+      return [];
+    }
   }
-  function save() { GM_setValue(KEY, JSON.stringify(notes)); }
+
+  // zwraca true, gdy zapis się udał; przy błędzie nic nie zmienia w magazynie
+  function save() {
+    if (storageBroken) { alert(T.broken); return false; }
+    try {
+      const str = JSON.stringify(notes);
+      GM_setValue(KEY, str);
+      if (GM_getValue(KEY, null) !== str) throw new Error('verify failed');
+      return true;
+    } catch (e) {
+      alert(T.saveFailed);
+      notes = load();
+      return false;
+    }
+  }
   function uid() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
 
   function copy(text) {
@@ -89,7 +150,7 @@
 
   // ---------- DOM (shadow, żeby style strony nie mieszały) ----------
   const host = document.createElement('div');
-  host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;bottom:0;right:0;';
+  host.style.cssText = 'all:initial !important;position:fixed !important;z-index:2147483647 !important;bottom:0 !important;right:0 !important;display:block !important;visibility:visible !important;';
   const root = host.attachShadow({ mode: 'closed' });
   // Style przez CSSStyleSheet (adoptedStyleSheets), a nie <style>: strony z CSP
   // (np. default-src 'self') blokują osadzone <style>, ale nie arkusze tworzone w JS.
@@ -153,7 +214,11 @@
     padding:2px; background:var(--bg); border:1px solid var(--line); border-radius:8px;
     box-shadow:0 2px 6px rgba(0,0,0,.12); visibility:hidden; opacity:0; transition:opacity .12s; }
   .row:hover .acts { visibility:visible; opacity:1; }
+  .row:focus-within .acts { visibility:visible; opacity:1; }
+  .row:focus-visible { outline:2px solid #4da9e8; outline-offset:-2px; }
   .row .acts .ib { width:28px; height:28px; font-size:14px; }
+  .broken { padding:14px; color:var(--fg); font-size:13px; line-height:1.4; }
+  .broken .btns { justify-content:flex-start; margin-top:10px; }
   .empty { color:var(--muted); padding:16px; text-align:center; }
   .form { display:flex; flex-direction:column; gap:8px; padding:10px; overflow:auto; }
   .foot { display:flex; justify-content:space-between; align-items:center; gap:4px;
@@ -186,19 +251,19 @@
     <svg class="ic-light" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19.5" fill="#e6f3fd" stroke="#73c7fa" stroke-width="1"/><rect x="9.5" y="8.5" width="13.5" height="16.5" rx="2.5" fill="#e6f3fd" stroke="#4da9e8" stroke-width="1.6"/><rect x="16" y="13.5" width="14.5" height="17.5" rx="2.5" fill="#e6f3fd" stroke="#2d77c5" stroke-width="1.6"/><path d="M19.5 19h7.5M19.5 22h7.5M19.5 25h5" stroke="#4da9e8" stroke-width="1.3" stroke-linecap="round"/></svg>
     <svg class="ic-dark" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19.5" fill="#0a223b" stroke="#2d77c5" stroke-width="1"/><rect x="9.5" y="8.5" width="13.5" height="16.5" rx="2.5" fill="#102d4b" stroke="#4da9e8" stroke-width="1.6"/><rect x="16" y="13.5" width="14.5" height="17.5" rx="2.5" fill="#0a223b" stroke="#73c7fa" stroke-width="1.6"/><path d="M19.5 19h7.5M19.5 22h7.5M19.5 25h5" stroke="#8097b8" stroke-width="1.3" stroke-linecap="round"/></svg>
   </button>
-  <div class="panel">
+  <div class="panel" role="dialog" aria-label="${T.dialog}">
     <div class="head">
-      <input class="search" placeholder="${T.search}">
-      <button class="ib add" title="${T.add}">＋</button>
-      <button class="ib close" title="${T.close}">✕</button>
+      <input class="search" placeholder="${T.search}" aria-label="${T.search}">
+      <button class="ib add" title="${T.add}" aria-label="${T.add}">＋</button>
+      <button class="ib close" title="${T.close}" aria-label="${T.close}">✕</button>
     </div>
     <div class="body"></div>
     <div class="foot">
-      <span class="info"></span>
+      <span class="info" role="status" aria-live="polite"></span>
       <span>
-        <button class="ib save" title="${T.saveFile}">💾</button>
-        <button class="ib exp" title="${T.exp}">⇩</button>
-        <button class="ib imp" title="${T.imp}">⇧</button>
+        <button class="ib save" title="${T.saveFile}" aria-label="${T.saveFile}">💾</button>
+        <button class="ib exp" title="${T.exp}" aria-label="${T.exp}">⇩</button>
+        <button class="ib imp" title="${T.imp}" aria-label="${T.imp}">⇧</button>
       </span>
     </div>
   </div>
@@ -222,6 +287,12 @@
     return e;
   }
 
+  function ibtn(cls, icon, label) {
+    const b = el('button', cls, icon);
+    b.title = label; b.setAttribute('aria-label', label);
+    return b;
+  }
+
   function flash(btn) {
     const old = btn.textContent;
     btn.textContent = '✓'; btn.classList.add('done');
@@ -234,9 +305,30 @@
     return notes.filter(n => (n.title + '\n' + n.text).toLowerCase().includes(q));
   }
 
+  function renderBroken() {
+    const box = el('div', 'broken', T.broken);
+    const btns = el('div', 'btns');
+    const cp = ibtn('ib', '⧉', T.copyRaw);
+    const reset = ibtn('ib del', '🗑', T.reset);
+    btns.append(cp, reset);
+    box.append(btns);
+    body.append(box);
+    cp.addEventListener('click', () => {
+      copy(String(GM_getValue(BACKUP_KEY, GM_getValue(KEY, '')))).then(() => { info.textContent = T.rawCopied; });
+    });
+    reset.addEventListener('click', () => {
+      if (!confirm(T.confirmReset)) return;
+      keepBackup(GM_getValue(KEY, ''));
+      GM_setValue(KEY, '[]');
+      notes = load(); render();
+    });
+  }
+
   function render() {
     body.replaceChildren();
+    isDirty = () => false;
     info.textContent = T.count(notes.length);
+    if (storageBroken) { editingId = null; importMode = false; return renderBroken(); }
     if (importMode) return renderImport();
     if (editingId) return renderForm();
 
@@ -247,6 +339,10 @@
     }
     items.forEach((n, i) => {
       const row = el('div', 'row');
+      row.tabIndex = 0;
+      row.dataset.id = n.id;
+      row.setAttribute('role', 'button');
+      row.setAttribute('aria-label', T.clickToCopy + ' ' + (n.title || n.text.split('\n')[0]).slice(0, 80));
       row.title = T.clickToCopy + '\n' + n.text;
       if (COLORS[n.color]) { row.classList.add('col'); row.style.setProperty('--c', COLORS[n.color][0]); }
       const txt = el('div', 'txt');
@@ -254,10 +350,10 @@
       if (n.title) txt.append(el('div', 'p', n.text.replace(/\s+/g, ' ')));
 
       const acts = el('div', 'acts');
-      const up = el('button', 'ib', '↑'); up.title = T.up;
-      const down = el('button', 'ib', '↓'); down.title = T.down;
-      const ed = el('button', 'ib', '✎'); ed.title = T.edit;
-      const del = el('button', 'ib del', '🗑'); del.title = T.del;
+      const up = ibtn('ib', '↑', T.up);
+      const down = ibtn('ib', '↓', T.down);
+      const ed = ibtn('ib', '✎', T.edit);
+      const del = ibtn('ib del', '🗑', T.del);
       acts.append(up, down, ed, del);
 
 
@@ -280,6 +376,7 @@
         const l = root.querySelector('.list'); const keep = l ? l.scrollTop : 0;
         save(); render();
         const l2 = root.querySelector('.list'); if (l2) l2.scrollTop = keep; // nie skacz na górę listy
+        const moved = l2 && [...l2.children].find(c => c.dataset && c.dataset.id === n.id); if (moved) moved.focus(); // fokus idzie za notatką
       };
       up.addEventListener('click', move(-1));
       down.addEventListener('click', move(1));
@@ -301,21 +398,25 @@
     const n = editingId === 'new' ? { title: '', text: '', color: '' } : notes.find(x => x.id === editingId);
     if (!n) { editingId = null; return render(); }
     const form = el('div', 'form');
-    const t = el('input'); t.placeholder = T.name; t.value = n.title;
-    const x = el('textarea'); x.placeholder = T.text; x.value = n.text;
+    const t = el('input'); t.placeholder = T.name; t.value = n.title; t.setAttribute('aria-label', T.name);
+    const x = el('textarea'); x.placeholder = T.text; x.value = n.text; x.setAttribute('aria-label', T.text);
     const btns = el('div', 'btns');
-    const cancel = el('button', 'ib', '✕'); cancel.title = T.cancel;
-    const ok = el('button', 'ib copy', '✔'); ok.title = T.saveNote;
+    const cancel = ibtn('ib', '✕', T.cancel);
+    const ok = ibtn('ib copy', '✔', T.saveNote);
     btns.append(cancel, ok);
     let color = COLORS[n.color] ? n.color : '';
+    const startColor = color;
+    isDirty = () => t.value !== n.title || x.value !== n.text || color !== startColor;
     const colors = el('div', 'colors');
     [''].concat(Object.keys(COLORS)).forEach((key) => {
       const sw = el('button', 'sw' + (key === color ? ' on' : ''), key ? '' : '∅');
       sw.title = key ? COLORS[key][1] : T.noColor;
+      sw.setAttribute('aria-label', sw.title);
+      sw.setAttribute('aria-pressed', String(key === color));
       if (key) sw.style.setProperty('--c', COLORS[key][0]);
       sw.addEventListener('click', () => {
         color = key;
-        colors.querySelectorAll('.sw').forEach(b => b.classList.toggle('on', b === sw));
+        colors.querySelectorAll('.sw').forEach(b => { b.classList.toggle('on', b === sw); b.setAttribute('aria-pressed', String(b === sw)); });
       });
       colors.append(sw);
     });
@@ -325,38 +426,49 @@
     const commit = () => {
       if (!x.value.trim()) { x.focus(); return; }
       const wasNew = editingId === 'new';
-      if (wasNew) (notes = load()).push({ id: uid(), title: t.value.trim(), text: x.value, color });
-      else {
-        notes = load(); // świeży stan — mogła się zmienić w innej karcie
-        const cur = notes.find(z => z.id === editingId);
-        if (cur) Object.assign(cur, { title: t.value.trim(), text: x.value, color });
-        else notes.push({ id: editingId, title: t.value.trim(), text: x.value, color });
-      }
-      save(); editingId = null; render(); search.focus();
+      notes = load(); // świeży stan — mogła się zmienić w innej karcie
+      const cur = wasNew ? null : notes.find(z => z.id === editingId);
+      if (cur) Object.assign(cur, { title: t.value.trim(), text: x.value, color });
+      // nowa notatka albo edytowana usunięta w międzyczasie w innej karcie → zapis jako nowa (z nowym id)
+      else notes.push({ id: uid(), title: t.value.trim(), text: x.value, color });
+      if (!save()) return; // przy błędzie formularz zostaje, nic nie ginie
+      editingId = null; render(); search.focus();
       if (wasNew) { const l = root.querySelector('.list'); if (l) l.scrollTop = l.scrollHeight; } // pokaż nową notatkę na dole
     };
     ok.addEventListener('click', commit);
-    cancel.addEventListener('click', () => { editingId = null; render(); });
+    cancel.addEventListener('click', () => { if (isDirty() && !confirm(T.discard)) return; editingId = null; render(); });
     formCommit = commit;
     (editingId === 'new' ? x : t).focus();
   }
 
   // dopisuje notatki z JSON (pomija takie, które już są)
   function importJson(textJson) {
-    try {
-      const arr = JSON.parse(textJson);
-      if (!Array.isArray(arr)) throw 0;
-      notes = load();
-      const have = new Set(notes.map(n => n.title + '\u0000' + n.text));
-      let added = 0;
-      arr.forEach(a => {
-        if (!a || typeof a.text !== 'string') return;
-        const k = (a.title || '') + '\u0000' + a.text;
-        if (have.has(k)) return;
-        notes.push({ id: uid(), title: a.title || '', text: a.text, color: COLORS[a.color] ? a.color : '' }); have.add(k); added++;
-      });
-      save(); importMode = false; render(); info.textContent = T.added(added);
-    } catch (e) { alert(T.badJson); }
+    if (typeof textJson !== 'string' || textJson.length > MAX_IMPORT_CHARS) { alert(T.tooBig); return; }
+    let arr;
+    try { arr = JSON.parse(textJson); } catch (e) { alert(T.badJson); return; }
+    if (!Array.isArray(arr)) { alert(T.badJson); return; }
+    if (arr.length > MAX_NOTES) { alert(T.tooBig); return; }
+    // najpierw cała walidacja, dopiero potem zmiana stanu
+    const incoming = [];
+    let skipped = 0;
+    arr.forEach(a => {
+      const c = sanitize(a);
+      if (!c || c.text.length > MAX_FIELD || c.title.length > MAX_FIELD) { skipped++; return; }
+      incoming.push(c);
+    });
+    if (!incoming.length && arr.length) { alert(T.badJson); return; }
+    notes = load();
+    if (storageBroken) { alert(T.broken); return; }
+    if (notes.length + incoming.length > MAX_NOTES) { alert(T.tooBig); return; }
+    const have = new Set(notes.map(n => n.title + '\u0000' + n.text));
+    let added = 0;
+    incoming.forEach(c => {
+      const k = c.title + '\u0000' + c.text;
+      if (have.has(k)) return;
+      notes.push({ id: uid(), title: c.title, text: c.text, color: c.color }); have.add(k); added++;
+    });
+    if (!save()) return;
+    importMode = false; render(); info.textContent = T.added(added, skipped);
   }
 
   function exportJson() {
@@ -378,20 +490,24 @@
 
   function renderImport() {
     const form = el('div', 'form');
-    const x = el('textarea'); x.placeholder = T.pastePh;
+    const x = el('textarea'); x.placeholder = T.pastePh; x.setAttribute('aria-label', T.pastePh);
+    isDirty = () => x.value.trim() !== '';
     const btns = el('div', 'btns');
     const file = el('input'); file.type = 'file'; file.accept = '.json,application/json'; file.style.display = 'none';
-    const pick = el('button', 'ib', '📂'); pick.title = T.pick;
+    const pick = ibtn('ib', '📂', T.pick);
     const spacer = el('span'); spacer.style.flex = '1';
-    const cancel = el('button', 'ib', '✕'); cancel.title = T.cancel;
-    const ok = el('button', 'ib copy', '✔'); ok.title = T.doImport;
+    const cancel = ibtn('ib', '✕', T.cancel);
+    const ok = ibtn('ib copy', '✔', T.doImport);
     btns.append(pick, spacer, cancel, ok, file);
     form.append(x, btns);
     body.append(form);
     pick.addEventListener('click', () => file.click());
     file.addEventListener('change', () => {
       const f = file.files && file.files[0];
-      if (f) f.text().then(importJson);
+      if (!f) return;
+      if (f.size > MAX_IMPORT_CHARS) { alert(T.tooBig); file.value = ''; return; }
+      f.text().then(importJson);
+      file.value = ''; // ten sam plik można wybrać ponownie
     });
     ok.addEventListener('click', () => importJson(x.value));
     cancel.addEventListener('click', () => { importMode = false; render(); });
@@ -399,7 +515,12 @@
   }
 
   function open() { attach(); notes = load(); panel.classList.add('open'); render(); body.scrollTop = 0; const l = root.querySelector('.list'); if (l) l.scrollTop = 0; search.focus(); search.select(); }
-  function close() { panel.classList.remove('open'); editingId = null; importMode = false; }
+  function close() {
+    if (isDirty() && !confirm(T.discard)) return;
+    const hadFocus = root.activeElement != null;
+    panel.classList.remove('open'); editingId = null; importMode = false; isDirty = () => false;
+    if (hadFocus && !fab.classList.contains('hidden')) fab.focus();
+  }
   function toggle() { panel.classList.contains('open') ? close() : open(); }
 
   fab.addEventListener('click', toggle);
@@ -420,13 +541,14 @@
   const isToggle = (e) => e.altKey && e.shiftKey && (e.key === 'C' || e.key === 'c' || e.code === 'KeyC');
 
   function onPanelKeydown(e, t) {
-    if (isToggle(e)) { e.preventDefault(); toggle(); return; }
+    if (e.isTrusted && isToggle(e)) { e.preventDefault(); toggle(); return; }
     if (e.key === 'Escape') { close(); return; }
     if (t === search && e.key === 'Enter') {
       const first = filtered()[0];
       if (first) copy(first.text).then(() => { info.textContent = T.copied + (first.title || first.text.slice(0, 30)); setTimeout(close, 500); });
       return;
     }
+    if (t && t.classList && t.classList.contains('row') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); return; }
     if (e.key === 'Enter' && e.ctrlKey && t && t.tagName === 'TEXTAREA' && editingId && formCommit) formCommit();
   }
 
@@ -435,7 +557,7 @@
    'compositionstart', 'compositionupdate', 'compositionend'].forEach((type) => {
     window.addEventListener(type, (e) => {
       if (!e.composedPath().includes(host)) {
-        if (type === 'keydown' && isToggle(e)) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); }
+        if (type === 'keydown' && e.isTrusted && isToggle(e)) { e.preventDefault(); e.stopImmediatePropagation(); toggle(); }
         return;
       }
       const t = root.activeElement; // shadow jest zamknięty — cel bierzemy z aktywnego elementu
@@ -473,7 +595,10 @@
 
   // przy document-start strony jeszcze nie ma — doczep panel, gdy się pojawi,
   // i doczep ponownie, jeśli strona (np. przy przeładowaniu widoku) go usunie
-  function attach() { if (!host.isConnected && document.body) document.documentElement.appendChild(host); }
+  function attach() {
+    if (host.isConnected || !document.documentElement) return;
+    if (document.body || document.readyState !== 'loading') document.documentElement.appendChild(host);
+  }
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', attach);
   else attach();
   setInterval(attach, 2000);
