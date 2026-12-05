@@ -18,7 +18,7 @@ Tampermonkey will offer to install it. Updates arrive automatically from Greasy 
 
 | | |
 |---|---|
-| `Alt+Shift+C` or the 📋 button | open / close the panel |
+| `Alt+Shift+C` or the round button (bottom right) | open / close the panel |
 | ⧉ or click on a row | copy the note |
 | search + `Enter` | copy the first match and close |
 | ＋ ✎ ↑ ↓ 🗑 | add, edit, move up, move down, delete |
@@ -28,7 +28,7 @@ Tampermonkey will offer to install it. Updates arrive automatically from Greasy 
 | `Esc` or click outside | close |
 
 - Notes sync instantly between open tabs.
-- The 📋 button can be hidden from the Tampermonkey menu — the shortcut still works.
+- The round button can be hidden from the Tampermonkey menu — the shortcut still works.
 - Notes can have one of 5 pastel colors — pick it when adding or editing (✎).
 - Light and dark theme follow the system setting.
 
@@ -60,7 +60,7 @@ Tampermonkey zaproponuje instalację. Aktualizacje przychodzą same z Greasy For
 
 | | |
 |---|---|
-| `Alt+Shift+C` albo przycisk 📋 | otwórz / zamknij panel |
+| `Alt+Shift+C` albo okrągły przycisk (prawy dolny róg) | otwórz / zamknij panel |
 | ⧉ lub klik w wiersz | kopiuj notatkę |
 | wyszukiwanie + `Enter` | kopiuje pierwszy wynik i zamyka |
 | ＋ ✎ ↑ ↓ 🗑 | dodaj, edytuj, przesuń wyżej, przesuń niżej, usuń |
@@ -70,7 +70,7 @@ Tampermonkey zaproponuje instalację. Aktualizacje przychodzą same z Greasy For
 | `Esc` albo klik obok | zamknij |
 
 - Notatki synchronizują się od razu między otwartymi kartami.
-- Przycisk 📋 można ukryć w menu Tampermonkeya — skrót dalej działa.
+- Okrągły przycisk można ukryć w menu Tampermonkeya — skrót dalej działa.
 - Notatki mogą mieć jeden z 5 pastelowych kolorów — wybierasz go przy dodawaniu lub edycji (✎).
 - Jasny i ciemny wygląd zależnie od ustawień systemu.
 

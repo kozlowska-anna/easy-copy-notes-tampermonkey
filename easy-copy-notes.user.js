@@ -2,7 +2,7 @@
 // @name         Easy-copy notes
 // @name:pl      Notatki łatwokopiowalne
 // @namespace    https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey
-// @version      0.2.8
+// @version      0.2.9
 // @description  Notes panel with one-click copy buttons on every page. Alt+Shift+C opens/closes.
 // @description:pl Panel z notatkami i przyciskami kopiowania na każdej stronie. Alt+Shift+C otwiera/zamyka.
 // @author       kozlowska-anna
@@ -74,10 +74,17 @@
   }
   .fab {
     position:fixed; right:16px; bottom:16px; width:40px; height:40px; border-radius:50%;
-    border:none; cursor:pointer; background:var(--accent); color:var(--accent-fg);
-    font-size:18px; box-shadow:0 2px 8px rgba(0,0,0,.25); opacity:.55; transition:opacity .15s;
+    border:none; padding:0; cursor:pointer; background:transparent;
+    box-shadow:0 2px 8px rgba(0,0,0,.25); opacity:.75; transition:opacity .15s;
   }
   .fab:hover { opacity:1; }
+  .fab svg { display:block; width:40px; height:40px; }
+  /* ikona w stylu CPB: jasna (błękit, same obwódki) w trybie jasnym, granatowa w ciemnym */
+  .fab .ic-dark { display:none; }
+  @media (prefers-color-scheme: dark) {
+    .fab .ic-light { display:none; }
+    .fab .ic-dark { display:block; }
+  }
   .fab.hidden { display:none; }
   .panel {
     position:fixed; right:16px; bottom:64px; width:360px; max-width:calc(100vw - 32px);
@@ -133,7 +140,10 @@
   .sw.on { outline:2px solid var(--accent); outline-offset:2px; }
 </style>
 <div class="wrap">
-  <button class="fab" title="Notatki (Alt+Shift+C)">📋</button>
+  <button class="fab" title="Notatki (Alt+Shift+C)" aria-label="Notatki">
+    <svg class="ic-light" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19.5" fill="#e6f3fd" stroke="#73c7fa" stroke-width="1"/><rect x="9.5" y="8.5" width="13.5" height="16.5" rx="2.5" fill="#e6f3fd" stroke="#4da9e8" stroke-width="1.6"/><rect x="16" y="13.5" width="14.5" height="17.5" rx="2.5" fill="#e6f3fd" stroke="#2d77c5" stroke-width="1.6"/><path d="M19.5 19h7.5M19.5 22h7.5M19.5 25h5" stroke="#4da9e8" stroke-width="1.3" stroke-linecap="round"/></svg>
+    <svg class="ic-dark" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19.5" fill="#0a223b" stroke="#2d77c5" stroke-width="1"/><rect x="9.5" y="8.5" width="13.5" height="16.5" rx="2.5" fill="#102d4b" stroke="#4da9e8" stroke-width="1.6"/><rect x="16" y="13.5" width="14.5" height="17.5" rx="2.5" fill="#0a223b" stroke="#73c7fa" stroke-width="1.6"/><path d="M19.5 19h7.5M19.5 22h7.5M19.5 25h5" stroke="#8097b8" stroke-width="1.3" stroke-linecap="round"/></svg>
+  </button>
   <div class="panel">
     <div class="head">
       <input class="search" placeholder="Szukaj… (Enter kopiuje pierwszą)">
@@ -395,7 +405,7 @@
   // ukrywanie/pokazywanie pływającego przycisku z menu Tampermonkey
   function applyFab() { fab.classList.toggle('hidden', !GM_getValue(FAB_KEY, true)); }
   GM_registerMenuCommand('Otwórz notatki (Alt+Shift+C)', open);
-  GM_registerMenuCommand('Pokaż/ukryj przycisk 📋', () => { GM_setValue(FAB_KEY, !GM_getValue(FAB_KEY, true)); applyFab(); });
+  GM_registerMenuCommand('Pokaż/ukryj przycisk notatek', () => { GM_setValue(FAB_KEY, !GM_getValue(FAB_KEY, true)); applyFab(); });
   applyFab();
 
   // synchronizacja między kartami: zmiana w innej karcie od razu odświeża tę
