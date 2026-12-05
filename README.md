@@ -19,7 +19,7 @@ Tampermonkey will offer to install it. Updates arrive automatically from Greasy 
 | | |
 |---|---|
 | `Alt+Shift+C` or the round button (bottom right) | open / close the panel |
-| ⧉ or click on a row | copy the note |
+| click on a note | copy it (the row flashes green) |
 | search + `Enter` | copy the first match and close |
 | ＋ ✎ ↑ ↓ 🗑 | add, edit, move up, move down, delete |
 | 💾 | save all notes to a `.json` file on disk |
@@ -61,7 +61,7 @@ Tampermonkey zaproponuje instalację. Aktualizacje przychodzą same z Greasy For
 | | |
 |---|---|
 | `Alt+Shift+C` albo okrągły przycisk (prawy dolny róg) | otwórz / zamknij panel |
-| ⧉ lub klik w wiersz | kopiuj notatkę |
+| klik w notatkę | kopiuje ją (wiersz błyska na zielono) |
 | wyszukiwanie + `Enter` | kopiuje pierwszy wynik i zamyka |
 | ＋ ✎ ↑ ↓ 🗑 | dodaj, edytuj, przesuń wyżej, przesuń niżej, usuń |
 | 💾 | zapisz wszystkie notatki do pliku `.json` na dysku |

@@ -2,7 +2,7 @@
 // @name         Easy-copy notes
 // @name:pl      Notatki łatwokopiowalne
 // @namespace    https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey
-// @version      0.2.9
+// @version      0.3.0
 // @description  Notes panel with one-click copy buttons on every page. Alt+Shift+C opens/closes.
 // @description:pl Panel z notatkami i przyciskami kopiowania na każdej stronie. Alt+Shift+C otwiera/zamyka.
 // @author       kozlowska-anna
@@ -132,6 +132,7 @@
     .row.col { background:color-mix(in srgb, var(--c) 18%, transparent); box-shadow:inset 4px 0 0 var(--c); }
     .row.col:hover { background:color-mix(in srgb, var(--c) 30%, transparent); }
   }
+  .row.copied, .row.col.copied { background:color-mix(in srgb, var(--ok) 25%, transparent); transition:background .15s; }
   .colors { display:flex; gap:8px; align-items:center; padding:2px 2px; }
   .sw { width:22px; height:22px; border-radius:50%; cursor:pointer; padding:0;
         border:1px solid var(--line); background:var(--c, transparent); color:var(--muted);
@@ -197,7 +198,7 @@
     }
     items.forEach((n, i) => {
       const row = el('div', 'row');
-      row.title = n.text;
+      row.title = 'Kliknij, aby skopiować:\n' + n.text;
       if (COLORS[n.color]) { row.classList.add('col'); row.style.setProperty('--c', COLORS[n.color][0]); }
       const txt = el('div', 'txt');
       txt.append(el('div', 't', n.title || n.text.split('\n')[0]));
@@ -210,11 +211,16 @@
       const del = el('button', 'ib del', '🗑'); del.title = 'Usuń';
       acts.append(up, down, ed, del);
 
-      const cp = el('button', 'ib copy', '⧉'); cp.title = 'Kopiuj';
 
-      const doCopy = (e) => { e.stopPropagation(); copy(n.text).then(() => flash(cp)); };
-      cp.addEventListener('click', doCopy);
-      row.addEventListener('click', doCopy);
+      // klik w notatkę kopiuje; potwierdzenie: krótki zielony błysk wiersza + napis na dole
+      row.addEventListener('click', (e) => {
+        e.stopPropagation();
+        copy(n.text).then(() => {
+          row.classList.add('copied');
+          setTimeout(() => row.classList.remove('copied'), 700);
+          info.textContent = 'Skopiowano: ' + (n.title || n.text.split('\n')[0]).slice(0, 30);
+        });
+      });
       const move = (dir) => (e) => {
         e.stopPropagation();
         notes = load();
@@ -236,7 +242,7 @@
         }
       });
 
-      row.append(txt, acts, cp);
+      row.append(txt, acts);
       list.append(row);
     });
     body.append(list);
