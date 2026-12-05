@@ -2,7 +2,7 @@
 // @name         Easy-copy notes
 // @name:pl      Notatki łatwokopiowalne
 // @namespace    https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey
-// @version      0.4.1
+// @version      0.4.2
 // @description  Notes panel with one-click copy buttons on every page. Alt+Shift+C opens/closes.
 // @description:pl Panel z notatkami i przyciskami kopiowania na każdej stronie. Alt+Shift+C otwiera/zamyka.
 // @author       kozlowska-anna
@@ -159,6 +159,9 @@
   .form { display:flex; flex-direction:column; gap:8px; padding:10px; overflow:auto; }
   .foot { display:flex; justify-content:space-between; align-items:center; gap:4px;
           padding:6px 10px; border-top:1px solid var(--line); color:var(--muted); font-size:12px; }
+  /* komunikat zawsze w jednej linii (długi → wielokropek), żeby stopka nie zmieniała wysokości */
+  .foot .info { flex:1; min-width:0; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+  .foot > span:last-child { flex:none; white-space:nowrap; }
   .btns { display:flex; gap:4px; justify-content:flex-end; }
   /* tryb jasny: kolorowa ramka; tryb ciemny: delikatne wypełnienie + pasek z lewej */
   .row { margin-bottom:4px; }
@@ -211,6 +214,7 @@
 
   const $ = (s) => root.querySelector(s);
   const fab = $('.fab'), panel = $('.panel'), body = $('.body'), search = $('.search'), info = $('.info');
+  new MutationObserver(() => { info.title = info.textContent; }).observe(info, { childList: true, characterData: true, subtree: true });
 
   function el(tag, cls, text) {
     const e = document.createElement(tag);
