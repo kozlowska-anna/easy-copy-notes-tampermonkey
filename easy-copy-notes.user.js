@@ -2,7 +2,7 @@
 // @name         Easy-copy notes
 // @name:pl      Notatki łatwokopiowalne
 // @namespace    https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey
-// @version      0.4.0
+// @version      0.4.1
 // @description  Notes panel with one-click copy buttons on every page. Alt+Shift+C opens/closes.
 // @description:pl Panel z notatkami i przyciskami kopiowania na każdej stronie. Alt+Shift+C otwiera/zamyka.
 // @author       kozlowska-anna
@@ -92,8 +92,9 @@
   const host = document.createElement('div');
   host.style.cssText = 'all:initial;position:fixed;z-index:2147483647;bottom:0;right:0;';
   const root = host.attachShadow({ mode: 'closed' });
-  root.innerHTML = `
-<style>
+  // Style przez CSSStyleSheet (adoptedStyleSheets), a nie <style>: strony z CSP
+  // (np. default-src 'self') blokują osadzone <style>, ale nie arkusze tworzone w JS.
+  const CSS = `
   :host { all: initial; }
   * { box-sizing: border-box; font-family: system-ui, "Segoe UI", sans-serif; }
   .wrap {
@@ -176,7 +177,8 @@
         font-size:12px; line-height:1; display:inline-flex; align-items:center; justify-content:center; }
   .sw:hover { transform:scale(1.12); }
   .sw.on { outline:2px solid var(--accent); outline-offset:2px; }
-</style>
+`;
+  root.innerHTML = (`
 <div class="wrap">
   <button class="fab" title="${T.notes} (Alt+Shift+C)" aria-label="${T.notes}">
     <svg class="ic-light" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19.5" fill="#e6f3fd" stroke="#73c7fa" stroke-width="1"/><rect x="9.5" y="8.5" width="13.5" height="16.5" rx="2.5" fill="#e6f3fd" stroke="#4da9e8" stroke-width="1.6"/><rect x="16" y="13.5" width="14.5" height="17.5" rx="2.5" fill="#e6f3fd" stroke="#2d77c5" stroke-width="1.6"/><path d="M19.5 19h7.5M19.5 22h7.5M19.5 25h5" stroke="#4da9e8" stroke-width="1.3" stroke-linecap="round"/></svg>
@@ -198,7 +200,14 @@
       </span>
     </div>
   </div>
-</div>`;
+</div>`);
+  try {
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(CSS);
+    root.adoptedStyleSheets = [sheet];
+  } catch (e) { // starsze przeglądarki bez adoptedStyleSheets
+    const st = document.createElement('style'); st.textContent = CSS; root.prepend(st);
+  }
 
   const $ = (s) => root.querySelector(s);
   const fab = $('.fab'), panel = $('.panel'), body = $('.body'), search = $('.search'), info = $('.info');
