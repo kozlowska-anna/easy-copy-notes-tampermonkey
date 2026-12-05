@@ -2,7 +2,7 @@
 // @name         Easy-copy notes
 // @name:pl      Notatki łatwokopiowalne
 // @namespace    https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey
-// @version      0.3.2
+// @version      0.4.0
 // @description  Notes panel with one-click copy buttons on every page. Alt+Shift+C opens/closes.
 // @description:pl Panel z notatkami i przyciskami kopiowania na każdej stronie. Alt+Shift+C otwiera/zamyka.
 // @author       kozlowska-anna
@@ -32,13 +32,45 @@
   let importMode = false;
   let formCommit = null;
 
+  // --- język interfejsu: polski, gdy przeglądarka jest po polsku; w innym przypadku angielski ---
+  const LANG = /^pl\b/i.test(navigator.language || '') ? 'pl' : 'en';
+  const I18N = {
+    en: {
+      notes: 'Notes', search: 'Search… (Enter copies the first match)', add: 'New note', close: 'Close (Esc)',
+      saveFile: 'Save notes to a .json file', exp: 'Export: copy all notes as JSON to the clipboard', imp: 'Import: from a file or pasted JSON',
+      count: (n) => n + (n === 1 ? ' note' : ' notes'),
+      noResults: 'No results', empty: 'No notes yet — click ＋',
+      clickToCopy: 'Click to copy:', up: 'Move up', down: 'Move down', edit: 'Edit', del: 'Delete',
+      copied: 'Copied: ', confirmDel: (t) => 'Delete note “' + t + '”?',
+      name: 'Name (optional)', text: 'Text to copy', cancel: 'Cancel', saveNote: 'Save (Ctrl+Enter)', noColor: 'No color',
+      added: (n) => 'Added ' + n, badJson: 'This doesn’t look like a notes export (JSON).', savedAs: 'Saved ',
+      pastePh: 'Paste JSON from an export or pick a file 📂', pick: 'Load from a .json file', doImport: 'Import (adds, never deletes)',
+      exported: 'Export copied to clipboard', menuOpen: 'Open notes (Alt+Shift+C)', menuFab: 'Show/hide the notes button',
+      colors: { roz: 'Pink', zolty: 'Yellow', mieta: 'Mint', blekit: 'Blue', lawenda: 'Lavender' },
+    },
+    pl: {
+      notes: 'Notatki', search: 'Szukaj… (Enter kopiuje pierwszą)', add: 'Nowa notatka', close: 'Zamknij (Esc)',
+      saveFile: 'Zapisz notatki do pliku .json na dysku', exp: 'Eksport: kopiuje wszystkie notatki jako JSON do schowka', imp: 'Import: z pliku albo wklejony JSON',
+      count: (n) => n + ' ' + (n === 1 ? 'notatka' : ([2, 3, 4].includes(n % 10) && ![12, 13, 14].includes(n % 100) ? 'notatki' : 'notatek')),
+      noResults: 'Brak wyników', empty: 'Brak notatek — kliknij ＋',
+      clickToCopy: 'Kliknij, aby skopiować:', up: 'Wyżej', down: 'Niżej', edit: 'Edytuj', del: 'Usuń',
+      copied: 'Skopiowano: ', confirmDel: (t) => 'Usunąć notatkę „' + t + '”?',
+      name: 'Nazwa (opcjonalnie)', text: 'Tekst do kopiowania', cancel: 'Anuluj', saveNote: 'Zapisz (Ctrl+Enter)', noColor: 'Bez koloru',
+      added: (n) => 'Dodano ' + n, badJson: 'To nie wygląda na eksport notatek (JSON).', savedAs: 'Zapisano ',
+      pastePh: 'Wklej JSON z eksportu albo wybierz plik 📂', pick: 'Wczytaj z pliku .json', doImport: 'Importuj (dopisuje, nie kasuje)',
+      exported: 'Eksport w schowku', menuOpen: 'Otwórz notatki (Alt+Shift+C)', menuFab: 'Pokaż/ukryj przycisk notatek',
+      colors: { roz: 'Róż', zolty: 'Żółty', mieta: 'Mięta', blekit: 'Błękit', lawenda: 'Lawenda' },
+    },
+  };
+  const T = I18N[LANG];
+
   // 5 pastelowych kolorów notatek (klucz zapisywany w notatce → kolor)
   const COLORS = {
-    roz:     ['#F7B8C8', 'Róż'],
-    zolty:   ['#F9E58C', 'Żółty'],
-    mieta:   ['#A8E3C4', 'Mięta'],
-    blekit:  ['#A9D0F5', 'Błękit'],
-    lawenda: ['#CDBDF2', 'Lawenda'],
+    roz:     ['#F7B8C8', T.colors.roz],
+    zolty:   ['#F9E58C', T.colors.zolty],
+    mieta:   ['#A8E3C4', T.colors.mieta],
+    blekit:  ['#A9D0F5', T.colors.blekit],
+    lawenda: ['#CDBDF2', T.colors.lawenda],
   };
 
   function load() {
@@ -146,23 +178,23 @@
   .sw.on { outline:2px solid var(--accent); outline-offset:2px; }
 </style>
 <div class="wrap">
-  <button class="fab" title="Notatki (Alt+Shift+C)" aria-label="Notatki">
+  <button class="fab" title="${T.notes} (Alt+Shift+C)" aria-label="${T.notes}">
     <svg class="ic-light" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19.5" fill="#e6f3fd" stroke="#73c7fa" stroke-width="1"/><rect x="9.5" y="8.5" width="13.5" height="16.5" rx="2.5" fill="#e6f3fd" stroke="#4da9e8" stroke-width="1.6"/><rect x="16" y="13.5" width="14.5" height="17.5" rx="2.5" fill="#e6f3fd" stroke="#2d77c5" stroke-width="1.6"/><path d="M19.5 19h7.5M19.5 22h7.5M19.5 25h5" stroke="#4da9e8" stroke-width="1.3" stroke-linecap="round"/></svg>
     <svg class="ic-dark" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19.5" fill="#0a223b" stroke="#2d77c5" stroke-width="1"/><rect x="9.5" y="8.5" width="13.5" height="16.5" rx="2.5" fill="#102d4b" stroke="#4da9e8" stroke-width="1.6"/><rect x="16" y="13.5" width="14.5" height="17.5" rx="2.5" fill="#0a223b" stroke="#73c7fa" stroke-width="1.6"/><path d="M19.5 19h7.5M19.5 22h7.5M19.5 25h5" stroke="#8097b8" stroke-width="1.3" stroke-linecap="round"/></svg>
   </button>
   <div class="panel">
     <div class="head">
-      <input class="search" placeholder="Szukaj… (Enter kopiuje pierwszą)">
-      <button class="ib add" title="Nowa notatka">＋</button>
-      <button class="ib close" title="Zamknij (Esc)">✕</button>
+      <input class="search" placeholder="${T.search}">
+      <button class="ib add" title="${T.add}">＋</button>
+      <button class="ib close" title="${T.close}">✕</button>
     </div>
     <div class="body"></div>
     <div class="foot">
       <span class="info"></span>
       <span>
-        <button class="ib save" title="Zapisz notatki do pliku .json na dysku">💾</button>
-        <button class="ib exp" title="Eksport: kopiuje wszystkie notatki jako JSON do schowka">⇩</button>
-        <button class="ib imp" title="Import: z pliku albo wklejony JSON">⇧</button>
+        <button class="ib save" title="${T.saveFile}">💾</button>
+        <button class="ib exp" title="${T.exp}">⇩</button>
+        <button class="ib imp" title="${T.imp}">⇧</button>
       </span>
     </div>
   </div>
@@ -192,28 +224,28 @@
 
   function render() {
     body.replaceChildren();
-    info.textContent = notes.length + ' notatek';
+    info.textContent = T.count(notes.length);
     if (importMode) return renderImport();
     if (editingId) return renderForm();
 
     const list = el('div', 'list');
     const items = filtered();
     if (!items.length) {
-      list.append(el('div', 'empty', notes.length ? 'Brak wyników' : 'Brak notatek — kliknij ＋'));
+      list.append(el('div', 'empty', notes.length ? T.noResults : T.empty));
     }
     items.forEach((n, i) => {
       const row = el('div', 'row');
-      row.title = 'Kliknij, aby skopiować:\n' + n.text;
+      row.title = T.clickToCopy + '\n' + n.text;
       if (COLORS[n.color]) { row.classList.add('col'); row.style.setProperty('--c', COLORS[n.color][0]); }
       const txt = el('div', 'txt');
       txt.append(el('div', 't', n.title || n.text.split('\n')[0]));
       if (n.title) txt.append(el('div', 'p', n.text.replace(/\s+/g, ' ')));
 
       const acts = el('div', 'acts');
-      const up = el('button', 'ib', '↑'); up.title = 'Wyżej';
-      const down = el('button', 'ib', '↓'); down.title = 'Niżej';
-      const ed = el('button', 'ib', '✎'); ed.title = 'Edytuj';
-      const del = el('button', 'ib del', '🗑'); del.title = 'Usuń';
+      const up = el('button', 'ib', '↑'); up.title = T.up;
+      const down = el('button', 'ib', '↓'); down.title = T.down;
+      const ed = el('button', 'ib', '✎'); ed.title = T.edit;
+      const del = el('button', 'ib del', '🗑'); del.title = T.del;
       acts.append(up, down, ed, del);
 
 
@@ -223,7 +255,7 @@
         copy(n.text).then(() => {
           row.classList.add('copied');
           setTimeout(() => row.classList.remove('copied'), 700);
-          info.textContent = 'Skopiowano: ' + (n.title || n.text.split('\n')[0]).slice(0, 30);
+          info.textContent = T.copied + (n.title || n.text.split('\n')[0]).slice(0, 30);
         });
       });
       const move = (dir) => (e) => {
@@ -242,7 +274,7 @@
       ed.addEventListener('click', (e) => { e.stopPropagation(); editingId = n.id; render(); });
       del.addEventListener('click', (e) => {
         e.stopPropagation();
-        if (confirm('Usunąć notatkę „' + (n.title || n.text.slice(0, 30)) + '”?')) {
+        if (confirm(T.confirmDel(n.title || n.text.slice(0, 30)))) {
           notes = load().filter(x => x.id !== n.id); save(); render();
         }
       });
@@ -257,17 +289,17 @@
     const n = editingId === 'new' ? { title: '', text: '', color: '' } : notes.find(x => x.id === editingId);
     if (!n) { editingId = null; return render(); }
     const form = el('div', 'form');
-    const t = el('input'); t.placeholder = 'Nazwa (opcjonalnie)'; t.value = n.title;
-    const x = el('textarea'); x.placeholder = 'Tekst do kopiowania'; x.value = n.text;
+    const t = el('input'); t.placeholder = T.name; t.value = n.title;
+    const x = el('textarea'); x.placeholder = T.text; x.value = n.text;
     const btns = el('div', 'btns');
-    const cancel = el('button', 'ib', '✕'); cancel.title = 'Anuluj';
-    const ok = el('button', 'ib copy', '✔'); ok.title = 'Zapisz (Ctrl+Enter)';
+    const cancel = el('button', 'ib', '✕'); cancel.title = T.cancel;
+    const ok = el('button', 'ib copy', '✔'); ok.title = T.saveNote;
     btns.append(cancel, ok);
     let color = COLORS[n.color] ? n.color : '';
     const colors = el('div', 'colors');
     [''].concat(Object.keys(COLORS)).forEach((key) => {
       const sw = el('button', 'sw' + (key === color ? ' on' : ''), key ? '' : '∅');
-      sw.title = key ? COLORS[key][1] : 'Bez koloru';
+      sw.title = key ? COLORS[key][1] : T.noColor;
       if (key) sw.style.setProperty('--c', COLORS[key][0]);
       sw.addEventListener('click', () => {
         color = key;
@@ -311,8 +343,8 @@
         if (have.has(k)) return;
         notes.push({ id: uid(), title: a.title || '', text: a.text, color: COLORS[a.color] ? a.color : '' }); have.add(k); added++;
       });
-      save(); importMode = false; render(); info.textContent = 'Dodano ' + added;
-    } catch (e) { alert('To nie wygląda na eksport notatek (JSON).'); }
+      save(); importMode = false; render(); info.textContent = T.added(added);
+    } catch (e) { alert(T.badJson); }
   }
 
   function exportJson() {
@@ -329,18 +361,18 @@
     a.href = url; a.download = name; a.style.display = 'none';
     root.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(url), 5000);
-    info.textContent = 'Zapisano ' + name;
+    info.textContent = T.savedAs + name;
   }
 
   function renderImport() {
     const form = el('div', 'form');
-    const x = el('textarea'); x.placeholder = 'Wklej JSON z eksportu albo wybierz plik 📂';
+    const x = el('textarea'); x.placeholder = T.pastePh;
     const btns = el('div', 'btns');
     const file = el('input'); file.type = 'file'; file.accept = '.json,application/json'; file.style.display = 'none';
-    const pick = el('button', 'ib', '📂'); pick.title = 'Wczytaj z pliku .json';
+    const pick = el('button', 'ib', '📂'); pick.title = T.pick;
     const spacer = el('span'); spacer.style.flex = '1';
-    const cancel = el('button', 'ib', '✕'); cancel.title = 'Anuluj';
-    const ok = el('button', 'ib copy', '✔'); ok.title = 'Importuj (dopisuje, nie kasuje)';
+    const cancel = el('button', 'ib', '✕'); cancel.title = T.cancel;
+    const ok = el('button', 'ib copy', '✔'); ok.title = T.doImport;
     btns.append(pick, spacer, cancel, ok, file);
     form.append(x, btns);
     body.append(form);
@@ -363,7 +395,7 @@
   $('.add').addEventListener('click', () => { importMode = false; editingId = 'new'; render(); });
   $('.exp').addEventListener('click', (e) => {
     copy(exportJson())
-      .then(() => { flash(e.currentTarget || $('.exp')); info.textContent = 'Eksport w schowku'; });
+      .then(() => { flash(e.currentTarget || $('.exp')); info.textContent = T.exported; });
   });
   $('.save').addEventListener('click', saveFile);
   $('.imp').addEventListener('click', () => { editingId = null; importMode = true; render(); });
@@ -380,7 +412,7 @@
     if (e.key === 'Escape') { close(); return; }
     if (t === search && e.key === 'Enter') {
       const first = filtered()[0];
-      if (first) copy(first.text).then(() => { info.textContent = 'Skopiowano: ' + (first.title || first.text.slice(0, 30)); setTimeout(close, 500); });
+      if (first) copy(first.text).then(() => { info.textContent = T.copied + (first.title || first.text.slice(0, 30)); setTimeout(close, 500); });
       return;
     }
     if (e.key === 'Enter' && e.ctrlKey && t && t.tagName === 'TEXTAREA' && editingId && formCommit) formCommit();
@@ -415,8 +447,8 @@
 
   // ukrywanie/pokazywanie pływającego przycisku z menu Tampermonkey
   function applyFab() { fab.classList.toggle('hidden', !GM_getValue(FAB_KEY, true)); }
-  GM_registerMenuCommand('Otwórz notatki (Alt+Shift+C)', open);
-  GM_registerMenuCommand('Pokaż/ukryj przycisk notatek', () => { GM_setValue(FAB_KEY, !GM_getValue(FAB_KEY, true)); applyFab(); });
+  GM_registerMenuCommand(T.menuOpen, open);
+  GM_registerMenuCommand(T.menuFab, () => { GM_setValue(FAB_KEY, !GM_getValue(FAB_KEY, true)); applyFab(); });
   applyFab();
 
   // synchronizacja między kartami: zmiana w innej karcie od razu odświeża tę

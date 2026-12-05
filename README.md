@@ -31,6 +31,7 @@ Tampermonkey will offer to install it. Updates arrive automatically from Greasy 
 - The round button can be hidden from the Tampermonkey menu — the shortcut still works.
 - Notes can have one of 5 pastel colors — pick it when adding or editing (✎).
 - Light and dark theme follow the system setting.
+- The interface is in English, or in Polish when the browser language is Polish.
 
 ### Where are my notes?
 
@@ -73,6 +74,7 @@ Tampermonkey zaproponuje instalację. Aktualizacje przychodzą same z Greasy For
 - Okrągły przycisk można ukryć w menu Tampermonkeya — skrót dalej działa.
 - Notatki mogą mieć jeden z 5 pastelowych kolorów — wybierasz go przy dodawaniu lub edycji (✎).
 - Jasny i ciemny wygląd zależnie od ustawień systemu.
+- Interfejs jest po angielsku, a po polsku, gdy przeglądarka ma ustawiony język polski.
 
 ### Gdzie są moje notatki?
 
