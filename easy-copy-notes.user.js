@@ -2,7 +2,7 @@
 // @name         Easy-copy notes
 // @name:pl      Notatki łatwokopiowalne
 // @namespace    https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey
-// @version      0.2.6
+// @version      0.2.7
 // @description  Notes panel with one-click copy buttons on every page. Alt+Shift+C opens/closes.
 // @description:pl Panel z notatkami i przyciskami kopiowania na każdej stronie. Alt+Shift+C otwiera/zamyka.
 // @author       kozlowska-anna
@@ -194,21 +194,29 @@
 
       const acts = el('div', 'acts');
       const up = el('button', 'ib', '↑'); up.title = 'Wyżej';
+      const down = el('button', 'ib', '↓'); down.title = 'Niżej';
       const ed = el('button', 'ib', '✎'); ed.title = 'Edytuj';
       const del = el('button', 'ib del', '🗑'); del.title = 'Usuń';
-      acts.append(up, ed, del);
+      acts.append(up, down, ed, del);
 
       const cp = el('button', 'ib copy', '⧉'); cp.title = 'Kopiuj';
 
       const doCopy = (e) => { e.stopPropagation(); copy(n.text).then(() => flash(cp)); };
       cp.addEventListener('click', doCopy);
       row.addEventListener('click', doCopy);
-      up.addEventListener('click', (e) => {
+      const move = (dir) => (e) => {
         e.stopPropagation();
         notes = load();
         const idx = notes.findIndex(z => z.id === n.id);
-        if (idx > 0) { [notes[idx - 1], notes[idx]] = [notes[idx], notes[idx - 1]]; save(); render(); }
-      });
+        const to = idx + dir;
+        if (idx < 0 || to < 0 || to >= notes.length) return;
+        [notes[to], notes[idx]] = [notes[idx], notes[to]];
+        const l = root.querySelector('.list'); const keep = l ? l.scrollTop : 0;
+        save(); render();
+        const l2 = root.querySelector('.list'); if (l2) l2.scrollTop = keep; // nie skacz na górę listy
+      };
+      up.addEventListener('click', move(-1));
+      down.addEventListener('click', move(1));
       ed.addEventListener('click', (e) => { e.stopPropagation(); editingId = n.id; render(); });
       del.addEventListener('click', (e) => {
         e.stopPropagation();

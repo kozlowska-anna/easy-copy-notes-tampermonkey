@@ -21,7 +21,7 @@ Tampermonkey will offer to install it. Updates arrive automatically from Greasy 
 | `Alt+Shift+C` or the 📋 button | open / close the panel |
 | ⧉ or click on a row | copy the note |
 | search + `Enter` | copy the first match and close |
-| ＋ ✎ ↑ 🗑 | add, edit, move up, delete |
+| ＋ ✎ ↑ ↓ 🗑 | add, edit, move up, move down, delete |
 | ⇩ / ⇧ | export / import (JSON) |
 | `Esc` or click outside | close |
 
@@ -61,7 +61,7 @@ Tampermonkey zaproponuje instalację. Aktualizacje przychodzą same z Greasy For
 | `Alt+Shift+C` albo przycisk 📋 | otwórz / zamknij panel |
 | ⧉ lub klik w wiersz | kopiuj notatkę |
 | wyszukiwanie + `Enter` | kopiuje pierwszy wynik i zamyka |
-| ＋ ✎ ↑ 🗑 | dodaj, edytuj, przesuń wyżej, usuń |
+| ＋ ✎ ↑ ↓ 🗑 | dodaj, edytuj, przesuń wyżej, przesuń niżej, usuń |
 | ⇩ / ⇧ | eksport / import (JSON) |
 | `Esc` albo klik obok | zamknij |
 
