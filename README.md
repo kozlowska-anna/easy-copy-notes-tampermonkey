@@ -4,7 +4,7 @@
 
 ## English
 
-A Tampermonkey userscript that adds a notes panel with one-click copy buttons to every web page.
+A Tampermonkey userscript that adds a notes panel to every web page — click a note and it's copied to the clipboard.
 
 ### Install
 
@@ -47,7 +47,7 @@ Do not keep passwords or keys here — this is not a password manager.
 
 ## Polski
 
-Skrypt do Tampermonkeya, który na każdej karcie przeglądarki dodaje panel z notatkami i przyciskami kopiowania jednym kliknięciem.
+Skrypt do Tampermonkeya, który na każdej karcie przeglądarki dodaje panel z notatkami — klikasz notatkę i jest już w schowku.
 
 ### Instalacja
 
