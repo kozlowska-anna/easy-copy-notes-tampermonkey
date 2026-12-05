@@ -2,7 +2,7 @@
 // @name         Easy-copy notes
 // @name:pl      Notatki łatwokopiowalne
 // @namespace    https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey
-// @version      0.3.0
+// @version      0.3.1
 // @description  Notes panel with one-click copy buttons on every page. Alt+Shift+C opens/closes.
 // @description:pl Panel z notatkami i przyciskami kopiowania na każdej stronie. Alt+Shift+C otwiera/zamyka.
 // @author       kozlowska-anna
@@ -111,13 +111,17 @@
   .ib.del:hover { color:var(--danger); }
   .body { flex:1; min-height:0; display:flex; flex-direction:column; }
   .list { flex:1; min-height:0; overflow-y:auto; overscroll-behavior:contain; padding:4px; }
-  .row { display:flex; align-items:center; gap:4px; padding:6px 6px 6px 10px; border-radius:8px; cursor:pointer; }
+  .row { position:relative; display:flex; align-items:center; gap:4px; padding:6px 10px; min-height:44px; border-radius:8px; cursor:pointer; }
   .row:hover { background:var(--hover); }
   .row .txt { flex:1; min-width:0; }
   .row .t { font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
   .row .p { color:var(--muted); font-size:12px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
-  .row .acts { display:none; }
-  .row:hover .acts { display:flex; }
+  /* przyciski ↑ ↓ ✎ 🗑 jako nakładka — nie zmieniają rozmiaru wiersza, nic się nie przesuwa */
+  .row .acts { position:absolute; right:6px; top:50%; transform:translateY(-50%); display:flex; gap:2px;
+    padding:2px; background:var(--bg); border:1px solid var(--line); border-radius:8px;
+    box-shadow:0 2px 6px rgba(0,0,0,.12); visibility:hidden; opacity:0; transition:opacity .12s; }
+  .row:hover .acts { visibility:visible; opacity:1; }
+  .row .acts .ib { width:28px; height:28px; font-size:14px; }
   .empty { color:var(--muted); padding:16px; text-align:center; }
   .form { display:flex; flex-direction:column; gap:8px; padding:10px; overflow:auto; }
   .foot { display:flex; justify-content:space-between; align-items:center; gap:4px;
