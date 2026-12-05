@@ -2,7 +2,7 @@
 // @name         Easy-copy notes
 // @name:pl      Notatki łatwokopiowalne
 // @namespace    https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey
-// @version      0.3.1
+// @version      0.3.2
 // @description  Notes panel with one-click copy buttons on every page. Alt+Shift+C opens/closes.
 // @description:pl Panel z notatkami i przyciskami kopiowania na każdej stronie. Alt+Shift+C otwiera/zamyka.
 // @author       kozlowska-anna
@@ -136,7 +136,8 @@
     .row.col { background:color-mix(in srgb, var(--c) 18%, transparent); box-shadow:inset 4px 0 0 var(--c); }
     .row.col:hover { background:color-mix(in srgb, var(--c) 30%, transparent); }
   }
-  .row.copied, .row.col.copied { background:color-mix(in srgb, var(--ok) 25%, transparent); transition:background .15s; }
+  /* błysk po skopiowaniu — niebieski jak ikona przycisku (CPB) */
+  .row.copied, .row.col.copied { background:color-mix(in srgb, #4da9e8 30%, transparent); box-shadow:inset 0 0 0 2px #4da9e8; transition:background .15s; }
   .colors { display:flex; gap:8px; align-items:center; padding:2px 2px; }
   .sw { width:22px; height:22px; border-radius:50%; cursor:pointer; padding:0;
         border:1px solid var(--line); background:var(--c, transparent); color:var(--muted);
@@ -216,7 +217,7 @@
       acts.append(up, down, ed, del);
 
 
-      // klik w notatkę kopiuje; potwierdzenie: krótki zielony błysk wiersza + napis na dole
+      // klik w notatkę kopiuje; potwierdzenie: krótki niebieski błysk wiersza + napis na dole
       row.addEventListener('click', (e) => {
         e.stopPropagation();
         copy(n.text).then(() => {
