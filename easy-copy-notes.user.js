@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Easy-copy notes
 // @namespace    https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey
-// @version      0.5.1
+// @version      0.5.2
 // @description  Notes panel on every page — click a note to copy it. Alt+Shift+C opens/closes.
 // @description:pl Panel z notatkami na każdej stronie — kliknij notatkę, aby ją skopiować. Alt+Shift+C otwiera/zamyka.
 // @author       kozlowska-anna
@@ -28,7 +28,6 @@
   const OLD_BACKUP_KEY = 'notatki_kopia';     // jedna kopia z wersji 0.5.0 (tylko do odczytu)
   const BACKUP_PREFIX = 'notatki_kopia_';     // kopie zapasowe: notatki_kopia_<czas>
   const BACKUP_LIST_KEY = 'notatki_kopie';    // lista kluczy kopii, najnowsza na końcu
-  const MAX_BACKUPS = 5;
 
   // limity importu — chronią kartę przed zamrożeniem i magazyn przed przepełnieniem
   const MAX_IMPORT_CHARS = 5 * 1024 * 1024;
@@ -40,6 +39,7 @@
   let brokenRaw = null;       // surowa wartość, której nie dało się odczytać
   let brokenBackupOk = false; // czy jej kopia zapasowa jest zapisana i sprawdzona
   let prevFocus = null;       // element strony, który miał fokus przed otwarciem panelu
+  let importGen = 0;          // numer bieżącego formularza importu — stare odczyty plików są ignorowane
   let isDirty = () => false;  // czy formularz ma niezapisane zmiany
   let editingId = null;   // null = lista, 'new' = nowa, id = edycja
   let importMode = false;
@@ -67,6 +67,7 @@
       confirmReset: 'Start with an empty list? The full raw data stays in the backup.',
       confirmNoBackup: 'No backup copy could be saved. If you continue, the unreadable data will be lost unless you copied or downloaded it. Continue?',
       menuBackup: 'Copy the latest backup to the clipboard', backupCopied: 'Latest backup copied to the clipboard.', noBackup: 'There is no backup.',
+      brokenWhileEditing: 'Saved notes became unreadable — saving is paused. Your draft is kept; copy it before closing.',
       discard: 'Discard unsaved changes?',
       dialog: 'Easy-copy notes', status: 'Status',
       pastePh: 'Paste JSON from an export or pick a file 📂', pick: 'Load from a .json file', doImport: 'Import (adds, never deletes)',
@@ -92,6 +93,7 @@
       confirmReset: 'Zacząć od pustej listy? Pełne surowe dane zostają w kopii zapasowej.',
       confirmNoBackup: 'Nie udało się zapisać kopii zapasowej. Jeśli przejdziesz dalej, nieczytelne dane przepadną, chyba że je skopiowałaś lub pobrałaś. Kontynuować?',
       menuBackup: 'Skopiuj najnowszą kopię zapasową do schowka', backupCopied: 'Najnowsza kopia zapasowa jest w schowku.', noBackup: 'Nie ma żadnej kopii zapasowej.',
+      brokenWhileEditing: 'Zapisane notatki stały się nieczytelne — zapis wstrzymany. Szkic zostaje; skopiuj go przed zamknięciem.',
       discard: 'Odrzucić niezapisane zmiany?',
       dialog: 'Easy-copy notes', status: 'Status',
       pastePh: 'Wklej JSON z eksportu albo wybierz plik 📂', pick: 'Wczytaj z pliku .json', doImport: 'Importuj (dopisuje, nie kasuje)',
@@ -133,24 +135,46 @@
     for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
     return (h >>> 0).toString(36);
   }
+  // treść rekordu bez id, z posortowanymi kluczami — niezależna od kolejności w tablicy
+  function canonical(n) {
+    const sortDeep = (v) => {
+      if (Array.isArray(v)) return v.map(sortDeep);
+      if (v && typeof v === 'object') { const o = {}; Object.keys(v).sort().forEach(k => { if (k !== '__proto__') o[k] = sortDeep(v[k]); }); return o; }
+      return v;
+    };
+    const c = {};
+    Object.keys(n).sort().forEach(k => { if (k !== 'id' && k !== '__proto__') c[k] = sortDeep(n[k]); });
+    return JSON.stringify(c);
+  }
+  // Id nie zależą od kolejności: notatka bez id dostaje id z hasha pełnej treści (licznik tylko dla
+  // identycznych rekordów, które są wymienne); zdublowane id zostaje przy rekordzie o „najmniejszej” treści.
   function fixIds(list) {
-    const seen = new Set(), occ = {};
-    list.forEach((n) => {
-      if (!n.id || seen.has(n.id)) {
-        const base = 'm' + hash(n.title + '\u0000' + n.text);
-        let id;
-        do { occ[base] = (occ[base] || 0) + 1; id = base + '-' + occ[base]; } while (seen.has(id));
-        n.id = id;
-      }
-      seen.add(n.id);
+    const canon = list.map(canonical);
+    const owner = {};
+    list.forEach((n, i) => {
+      if (!n.id) return;
+      const o = owner[n.id];
+      if (o === undefined || canon[i] < canon[o]) owner[n.id] = i;
+    });
+    const taken = new Set(Object.keys(owner));
+    const occ = {};
+    list.forEach((n, i) => {
+      if (n.id && owner[n.id] === i) return;
+      const base = 'm' + hash(canon[i]);
+      let id;
+      do { occ[base] = (occ[base] || 0) + 1; id = base + '-' + occ[base]; } while (taken.has(id));
+      n.id = id;
+      taken.add(id);
     });
     return list;
   }
 
+  // indeks kopii: tylko klucze kopii (nigdy klucze aplikacji), bez powtórzeń
   function backupKeys() {
     try {
       const v = JSON.parse(GM_getValue(BACKUP_LIST_KEY, '[]'));
-      return Array.isArray(v) ? v.filter(k => typeof k === 'string') : [];
+      if (!Array.isArray(v)) return [];
+      return [...new Set(v.filter(k => typeof k === 'string' && k.startsWith(BACKUP_PREFIX) && k.length > BACKUP_PREFIX.length))];
     } catch (e) { return []; }
   }
   function latestBackup() {
@@ -159,21 +183,31 @@
     const old = GM_getValue(OLD_BACKUP_KEY, null);
     return typeof old === 'string' && old ? old : null;
   }
-  // Zapisuje surowe dane jako NOWĄ kopię (nigdy nie nadpisuje istniejącej) i sprawdza ją odczytem.
-  // Zwraca true tylko wtedy, gdy kopia na pewno istnieje.
+  // czy dokładnie te surowe dane są teraz w którejś kopii (sprawdzane za każdym razem od nowa)
+  function backupExists(str) {
+    if (typeof str !== 'string') return false;
+    return backupKeys().some(k => GM_getValue(k, null) === str) || GM_getValue(OLD_BACKUP_KEY, null) === str;
+  }
+  // Zapisuje surowe dane jako NOWĄ kopię pod wolnym, losowym kluczem i sprawdza ją odczytem.
+  // Kopie nigdy nie są kasowane automatycznie. Zwraca true tylko wtedy, gdy kopia na pewno istnieje
+  // i jest w indeksie.
   function keepBackup(raw) {
     try {
       const str = typeof raw === 'string' ? raw : JSON.stringify(raw);
       if (typeof str !== 'string') return false;
-      const keys = backupKeys();
-      if (keys.some(k => GM_getValue(k, null) === str) || GM_getValue(OLD_BACKUP_KEY, null) === str) return true;
-      const key = BACKUP_PREFIX + Date.now();
+      if (backupExists(str)) return true;
+      let key, tries = 0;
+      do {
+        key = BACKUP_PREFIX + Date.now() + '_' + Math.random().toString(36).slice(2, 10);
+        if (++tries > 20) return false;
+      } while (GM_getValue(key, null) !== null);
       GM_setValue(key, str);
       if (GM_getValue(key, null) !== str) return false;
-      keys.push(key);
-      while (keys.length > MAX_BACKUPS) GM_setValue(keys.shift(), ''); // najstarsze kopie ponad limit
+      // indeks czytany tuż przed zapisem i scalany — nie gubi kopii dopisanych przez inną kartę
+      const keys = backupKeys();
+      if (!keys.includes(key)) keys.push(key);
       GM_setValue(BACKUP_LIST_KEY, JSON.stringify(keys));
-      return true;
+      return backupKeys().includes(key);
     } catch (e) { return false; }
   }
 
@@ -423,8 +457,14 @@
     dl.addEventListener('click', () => downloadText(rawStr, 'easy-copy-notes-raw-' + stamp() + '.json'));
     // każde wyjście z trybu naprawy: najpierw pewna kopia albo świadoma zgoda użytkownika
     const replaceWith = (list, question) => {
-      if (!brokenBackupOk) brokenBackupOk = keepBackup(brokenRaw);
+      brokenBackupOk = backupExists(rawStr) || keepBackup(brokenRaw);
       if (!confirm(brokenBackupOk ? question : T.confirmNoBackup)) return;
+      // dane mogły się zmienić w innej karcie w trakcie pytania — wtedy nic nie nadpisujemy
+      if (GM_getValue(KEY, undefined) !== brokenRaw) { notes = load(); render(); return; }
+      if (brokenBackupOk && !backupExists(rawStr)) { // kopia zniknęła w międzyczasie
+        brokenBackupOk = keepBackup(brokenRaw);
+        if (!brokenBackupOk && !confirm(T.confirmNoBackup)) return;
+      }
       try { writeVerified(list); } catch (e) { alert(T.saveFailed); return; }
       notes = load(); render();
     };
@@ -433,6 +473,7 @@
   }
 
   function render() {
+    importGen++;
     body.replaceChildren();
     isDirty = () => false;
     info.textContent = T.count(notes.length);
@@ -603,7 +644,9 @@
   function renderImport() {
     const form = el('div', 'form');
     const x = el('textarea'); x.placeholder = T.pastePh; x.setAttribute('aria-label', T.pastePh);
-    isDirty = () => x.value.trim() !== '';
+    const gen = importGen;
+    let reading = false;
+    isDirty = () => reading || x.value.trim() !== '';
     const btns = el('div', 'btns');
     const file = el('input'); file.type = 'file'; file.accept = '.json,application/json'; file.style.display = 'none';
     const pick = ibtn('ib', '📂', T.pick);
@@ -618,7 +661,12 @@
       const f = file.files && file.files[0];
       if (!f) return;
       if (f.size > MAX_IMPORT_CHARS) { alert(T.tooBig); file.value = ''; return; }
-      f.text().then(importJson);
+      reading = true;
+      f.text().then((txt) => {
+        reading = false;
+        if (gen !== importGen || !importMode) return; // formularz już zamknięty — nie importujemy
+        importJson(txt);
+      }, () => { reading = false; });
       file.value = ''; // ten sam plik można wybrać ponownie
     });
     ok.addEventListener('click', () => importJson(x.value));
@@ -636,7 +684,7 @@
 
   function open() {
     if (panel.classList.contains('open')) { // już otwarty: nie przerysowuj (nie zgub formularza), tylko daj fokus
-      (root.querySelector('.form textarea, .form input') || search).focus();
+      (root.querySelector('.form textarea, .form input') || root.querySelector('.broken button') || search).focus();
       return;
     }
     const a = document.activeElement;
@@ -644,6 +692,7 @@
     attach(); notes = load(); panel.classList.add('open'); render();
     body.scrollTop = 0; const l = root.querySelector('.list'); if (l) l.scrollTop = 0;
     if (!storageBroken) { search.focus(); search.select(); }
+    else { const b = root.querySelector('.broken button'); if (b) b.focus(); }
   }
   function close() {
     if (isDirty() && !confirm(T.discard)) return;
@@ -728,7 +777,12 @@
   GM_addValueChangeListener(KEY, (name, oldV, newV, remote) => {
     if (!remote) return;
     notes = load();
-    if (panel.classList.contains('open') && (storageBroken || (!editingId && !importMode))) render();
+    if (!panel.classList.contains('open')) return;
+    if (editingId || importMode) { // formularz zostaje; zapis i tak jest zablokowany, dopóki dane są zepsute
+      if (storageBroken) info.textContent = T.brokenWhileEditing;
+      return;
+    }
+    render();
   });
   GM_addValueChangeListener(FAB_KEY, () => applyFab());
 
