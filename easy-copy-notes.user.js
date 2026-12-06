@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Easy-copy notes
 // @namespace    https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey
-// @version      0.5.2
+// @version      1.0.0
 // @description  Notes panel on every page — click a note to copy it. Alt+Shift+C opens/closes.
 // @description:pl Panel z notatkami na każdej stronie — kliknij notatkę, aby ją skopiować. Alt+Shift+C otwiera/zamyka.
 // @author       kozlowska-anna
