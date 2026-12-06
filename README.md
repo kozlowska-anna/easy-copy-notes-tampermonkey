@@ -1,5 +1,12 @@
 # Easy-copy notes
 
+[![Install](https://img.shields.io/badge/Install-Greasy%20Fork-4da9e8)](https://greasyfork.org/scripts/609099-easy-copy-notes)
+[![Greasy Fork version](https://img.shields.io/greasyfork/v/609099?label=Greasy%20Fork)](https://greasyfork.org/scripts/609099-easy-copy-notes)
+[![License: MIT](https://img.shields.io/github/license/kozlowska-anna/easy-copy-notes-tampermonkey)](https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey/blob/main/LICENSE)
+[![Top language](https://img.shields.io/github/languages/top/kozlowska-anna/easy-copy-notes-tampermonkey)](https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey/blob/main/easy-copy-notes.user.js)
+![UI: EN | PL](https://img.shields.io/badge/UI-EN%20%7C%20PL-informational)
+[![Tampermonkey userscript](https://img.shields.io/badge/Tampermonkey-userscript-00485B?logo=tampermonkey&logoColor=white)](https://www.tampermonkey.net/)
+
 *English below · [Polska wersja niżej](#polski)*
 
 <p align="center">
