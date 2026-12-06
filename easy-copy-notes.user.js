@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         Easy-copy notes
 // @namespace    https://github.com/kozlowska-anna/easy-copy-notes-tampermonkey
-// @version      0.5.0
+// @version      0.5.1
 // @description  Notes panel on every page — click a note to copy it. Alt+Shift+C opens/closes.
 // @description:pl Panel z notatkami na każdej stronie — kliknij notatkę, aby ją skopiować. Alt+Shift+C otwiera/zamyka.
 // @author       kozlowska-anna
@@ -25,7 +25,10 @@
 
   const KEY = 'notatki';
   const FAB_KEY = 'pokazPrzycisk';
-  const BACKUP_KEY = 'notatki_kopia'; // surowa kopia magazynu, gdy coś było nie do odczytania
+  const OLD_BACKUP_KEY = 'notatki_kopia';     // jedna kopia z wersji 0.5.0 (tylko do odczytu)
+  const BACKUP_PREFIX = 'notatki_kopia_';     // kopie zapasowe: notatki_kopia_<czas>
+  const BACKUP_LIST_KEY = 'notatki_kopie';    // lista kluczy kopii, najnowsza na końcu
+  const MAX_BACKUPS = 5;
 
   // limity importu — chronią kartę przed zamrożeniem i magazyn przed przepełnieniem
   const MAX_IMPORT_CHARS = 5 * 1024 * 1024;
@@ -34,6 +37,9 @@
 
   let notes = [];
   let storageBroken = false; // true = magazyn nieczytelny → zapis zablokowany, żeby go nie nadpisać
+  let brokenRaw = null;       // surowa wartość, której nie dało się odczytać
+  let brokenBackupOk = false; // czy jej kopia zapasowa jest zapisana i sprawdzona
+  let prevFocus = null;       // element strony, który miał fokus przed otwarciem panelu
   let isDirty = () => false;  // czy formularz ma niezapisane zmiany
   let editingId = null;   // null = lista, 'new' = nowa, id = edycja
   let importMode = false;
@@ -52,9 +58,16 @@
       name: 'Name (optional)', text: 'Text to copy', cancel: 'Cancel', saveNote: 'Save (Ctrl+Enter)', noColor: 'No color',
       added: (n, skipped) => 'Added ' + n + (skipped ? ', skipped ' + skipped : ''), badJson: 'This doesn’t look like a notes export (JSON).', savedAs: 'Downloading ',
       tooBig: 'This file is too big to import (max 5 MB, 5000 notes).', saveFailed: 'Couldn’t save notes — browser storage may be full. Nothing was changed.',
-      broken: 'Your saved notes couldn’t be read. To protect them, saving is paused. A raw copy was kept.',
-      copyRaw: 'Copy raw data to the clipboard', rawCopied: 'Raw data copied', reset: 'Start with an empty list (the raw copy stays)',
-      confirmReset: 'Start with an empty list? The unreadable data stays as a backup copy.', discard: 'Discard unsaved changes?',
+      broken: 'Some saved notes couldn’t be read. To protect them, saving is paused. A backup copy of the raw data was saved.',
+      brokenNoBackup: 'Some saved notes couldn’t be read. To protect them, saving is paused. A backup copy could NOT be saved — copy or download the raw data before changing anything.',
+      copyRaw: 'Copy raw data to the clipboard', rawCopied: 'Raw data copied', downloadRaw: 'Download raw data as a file',
+      salvage: (n) => 'Keep the ' + n + ' readable notes (the raw data stays in the backup)',
+      reset: 'Start with an empty list (the raw data stays in the backup)',
+      confirmSalvage: (n) => 'Keep only the ' + n + ' readable notes? The full raw data stays in the backup.',
+      confirmReset: 'Start with an empty list? The full raw data stays in the backup.',
+      confirmNoBackup: 'No backup copy could be saved. If you continue, the unreadable data will be lost unless you copied or downloaded it. Continue?',
+      menuBackup: 'Copy the latest backup to the clipboard', backupCopied: 'Latest backup copied to the clipboard.', noBackup: 'There is no backup.',
+      discard: 'Discard unsaved changes?',
       dialog: 'Easy-copy notes', status: 'Status',
       pastePh: 'Paste JSON from an export or pick a file 📂', pick: 'Load from a .json file', doImport: 'Import (adds, never deletes)',
       exported: 'Export copied to clipboard', menuOpen: 'Open notes (Alt+Shift+C)', menuFab: 'Show/hide the notes button',
@@ -70,9 +83,16 @@
       name: 'Nazwa (opcjonalnie)', text: 'Tekst do kopiowania', cancel: 'Anuluj', saveNote: 'Zapisz (Ctrl+Enter)', noColor: 'Bez koloru',
       added: (n, skipped) => 'Dodano ' + n + (skipped ? ', pominięto ' + skipped : ''), badJson: 'To nie wygląda na eksport notatek (JSON).', savedAs: 'Pobieranie ',
       tooBig: 'Ten plik jest za duży do importu (maks. 5 MB, 5000 notatek).', saveFailed: 'Nie udało się zapisać notatek — pamięć przeglądarki może być pełna. Nic nie zmieniono.',
-      broken: 'Nie da się odczytać zapisanych notatek. Żeby ich nie nadpisać, zapis jest wstrzymany. Zachowano surową kopię.',
-      copyRaw: 'Skopiuj surowe dane do schowka', rawCopied: 'Surowe dane w schowku', reset: 'Zacznij od pustej listy (surowa kopia zostaje)',
-      confirmReset: 'Zacząć od pustej listy? Nieczytelne dane zostaną jako kopia zapasowa.', discard: 'Odrzucić niezapisane zmiany?',
+      broken: 'Części zapisanych notatek nie da się odczytać. Żeby ich nie nadpisać, zapis jest wstrzymany. Kopia zapasowa surowych danych została zapisana.',
+      brokenNoBackup: 'Części zapisanych notatek nie da się odczytać. Żeby ich nie nadpisać, zapis jest wstrzymany. NIE udało się zapisać kopii zapasowej — skopiuj albo pobierz surowe dane, zanim cokolwiek zmienisz.',
+      copyRaw: 'Skopiuj surowe dane do schowka', rawCopied: 'Surowe dane w schowku', downloadRaw: 'Pobierz surowe dane jako plik',
+      salvage: (n) => 'Zostaw tylko czytelne notatki (' + n + '); surowe dane zostają w kopii',
+      reset: 'Zacznij od pustej listy (surowe dane zostają w kopii)',
+      confirmSalvage: (n) => 'Zostawić tylko czytelne notatki (' + n + ')? Pełne surowe dane zostają w kopii zapasowej.',
+      confirmReset: 'Zacząć od pustej listy? Pełne surowe dane zostają w kopii zapasowej.',
+      confirmNoBackup: 'Nie udało się zapisać kopii zapasowej. Jeśli przejdziesz dalej, nieczytelne dane przepadną, chyba że je skopiowałaś lub pobrałaś. Kontynuować?',
+      menuBackup: 'Skopiuj najnowszą kopię zapasową do schowka', backupCopied: 'Najnowsza kopia zapasowa jest w schowku.', noBackup: 'Nie ma żadnej kopii zapasowej.',
+      discard: 'Odrzucić niezapisane zmiany?',
       dialog: 'Easy-copy notes', status: 'Status',
       pastePh: 'Wklej JSON z eksportu albo wybierz plik 📂', pick: 'Wczytaj z pliku .json', doImport: 'Importuj (dopisuje, nie kasuje)',
       exported: 'Eksport w schowku', menuOpen: 'Otwórz notatki (Alt+Shift+C)', menuFab: 'Pokaż/ukryj przycisk notatek',
@@ -91,49 +111,112 @@
   };
   notes = load();
 
-  // jedna notatka → poprawny rekord albo null (nie przyjmujemy niczego, co nie jest zwykłym tekstem)
-  function sanitize(a) {
+  // Zapisana/importowana notatka → rekord albo null. NIC nie jest po cichu zmieniane ani gubione:
+  // nieznane pola i nieznane kolory zostają (zgodność z przyszłymi wersjami); odrzucamy tylko
+  // rekordy, których nie da się bezpiecznie pokazać (brak tekstu, pola złego typu).
+  function normalize(a) {
     if (!a || typeof a !== 'object' || Array.isArray(a) || typeof a.text !== 'string') return null;
     if (a.title != null && typeof a.title !== 'string') return null;
-    return {
-      id: typeof a.id === 'string' && a.id ? a.id : uid(),
-      title: a.title || '',
-      text: a.text,
-      color: typeof a.color === 'string' && COLORS[a.color] ? a.color : '',
-    };
+    if (a.color != null && typeof a.color !== 'string') return null;
+    if (a.id != null && typeof a.id !== 'string') return null;
+    const n = {};
+    for (const k of Object.keys(a)) if (k !== '__proto__') n[k] = a[k];
+    n.title = a.title || '';
+    n.color = a.color || '';
+    return n;
   }
 
+  // Stabilne id dla notatek bez id albo ze zdublowanym id: wyliczane z treści, więc każdy
+  // odczyt daje to samo id, a pierwszy zapis je utrwala (bez zapisu w trakcie odczytu).
+  function hash(str) {
+    let h = 0x811c9dc5;
+    for (let i = 0; i < str.length; i++) { h ^= str.charCodeAt(i); h = Math.imul(h, 0x01000193); }
+    return (h >>> 0).toString(36);
+  }
+  function fixIds(list) {
+    const seen = new Set(), occ = {};
+    list.forEach((n) => {
+      if (!n.id || seen.has(n.id)) {
+        const base = 'm' + hash(n.title + '\u0000' + n.text);
+        let id;
+        do { occ[base] = (occ[base] || 0) + 1; id = base + '-' + occ[base]; } while (seen.has(id));
+        n.id = id;
+      }
+      seen.add(n.id);
+    });
+    return list;
+  }
+
+  function backupKeys() {
+    try {
+      const v = JSON.parse(GM_getValue(BACKUP_LIST_KEY, '[]'));
+      return Array.isArray(v) ? v.filter(k => typeof k === 'string') : [];
+    } catch (e) { return []; }
+  }
+  function latestBackup() {
+    const keys = backupKeys();
+    for (let i = keys.length - 1; i >= 0; i--) { const v = GM_getValue(keys[i], null); if (typeof v === 'string' && v) return v; }
+    const old = GM_getValue(OLD_BACKUP_KEY, null);
+    return typeof old === 'string' && old ? old : null;
+  }
+  // Zapisuje surowe dane jako NOWĄ kopię (nigdy nie nadpisuje istniejącej) i sprawdza ją odczytem.
+  // Zwraca true tylko wtedy, gdy kopia na pewno istnieje.
   function keepBackup(raw) {
     try {
       const str = typeof raw === 'string' ? raw : JSON.stringify(raw);
-      if (str != null && GM_getValue(BACKUP_KEY, null) !== str) GM_setValue(BACKUP_KEY, str);
-    } catch (e) { /* kopia to tylko zabezpieczenie */ }
+      if (typeof str !== 'string') return false;
+      const keys = backupKeys();
+      if (keys.some(k => GM_getValue(k, null) === str) || GM_getValue(OLD_BACKUP_KEY, null) === str) return true;
+      const key = BACKUP_PREFIX + Date.now();
+      GM_setValue(key, str);
+      if (GM_getValue(key, null) !== str) return false;
+      keys.push(key);
+      while (keys.length > MAX_BACKUPS) GM_setValue(keys.shift(), ''); // najstarsze kopie ponad limit
+      GM_setValue(BACKUP_LIST_KEY, JSON.stringify(keys));
+      return true;
+    } catch (e) { return false; }
   }
 
+  function enterBroken(raw) {
+    storageBroken = true;
+    brokenRaw = raw;
+    brokenBackupOk = keepBackup(raw);
+    return [];
+  }
+
+  // czytelne notatki z surowych danych (do opcji „zostaw czytelne”)
+  function salvageable(raw) {
+    try {
+      const arr = typeof raw === 'string' ? JSON.parse(raw) : raw;
+      return Array.isArray(arr) ? fixIds(arr.map(normalize).filter(Boolean)) : [];
+    } catch (e) { return []; }
+  }
+
+  // Jeden rekord nie do odczytania = cały magazyn w trybie naprawy. Nic nie jest zapisywane,
+  // dopóki użytkownik sam nie wybierze, co zrobić.
   function load() {
     let raw;
-    try {
-      raw = GM_getValue(KEY, '[]');
-      const arr = typeof raw === 'string' ? JSON.parse(raw) : raw;
-      if (!Array.isArray(arr)) throw new Error('not an array');
-      const clean = arr.map(sanitize).filter(Boolean);
-      if (clean.length !== arr.length) keepBackup(raw); // wadliwe rekordy pomijamy, ale oryginał zostaje
-      storageBroken = false;
-      return clean;
-    } catch (e) {
-      keepBackup(raw);
-      storageBroken = true;
-      return [];
-    }
+    try { raw = GM_getValue(KEY, '[]'); } catch (e) { return enterBroken(undefined); }
+    let arr;
+    try { arr = typeof raw === 'string' ? JSON.parse(raw) : raw; } catch (e) { return enterBroken(raw); }
+    if (!Array.isArray(arr)) return enterBroken(raw);
+    const out = [];
+    for (const a of arr) { const n = normalize(a); if (!n) return enterBroken(raw); out.push(n); }
+    storageBroken = false; brokenRaw = null;
+    return fixIds(out);
+  }
+
+  function writeVerified(list) {
+    const str = JSON.stringify(list);
+    GM_setValue(KEY, str);
+    if (GM_getValue(KEY, null) !== str) throw new Error('verify failed');
   }
 
   // zwraca true, gdy zapis się udał; przy błędzie nic nie zmienia w magazynie
   function save() {
-    if (storageBroken) { alert(T.broken); return false; }
+    if (storageBroken) { alert(brokenBackupOk ? T.broken : T.brokenNoBackup); return false; }
     try {
-      const str = JSON.stringify(notes);
-      GM_setValue(KEY, str);
-      if (GM_getValue(KEY, null) !== str) throw new Error('verify failed');
+      writeVerified(notes);
       return true;
     } catch (e) {
       alert(T.saveFailed);
@@ -215,7 +298,11 @@
     box-shadow:0 2px 6px rgba(0,0,0,.12); visibility:hidden; opacity:0; transition:opacity .12s; }
   .row:hover .acts { visibility:visible; opacity:1; }
   .row:focus-within .acts { visibility:visible; opacity:1; }
-  .row:focus-visible { outline:2px solid #4da9e8; outline-offset:-2px; }
+  .row .txt { border-radius:6px; }
+  .row .txt:focus-visible { outline:2px solid #4da9e8; outline-offset:2px; }
+  /* tryb naprawy: zwykłe przyciski danych są ukryte, żeby nie dało się wyeksportować pustej listy */
+  .panel.broken-mode .search, .panel.broken-mode .add,
+  .panel.broken-mode .foot .save, .panel.broken-mode .foot .exp, .panel.broken-mode .foot .imp { display:none; }
   .row .acts .ib { width:28px; height:28px; font-size:14px; }
   .broken { padding:14px; color:var(--fg); font-size:13px; line-height:1.4; }
   .broken .btns { justify-content:flex-start; margin-top:10px; }
@@ -305,29 +392,51 @@
     return notes.filter(n => (n.title + '\n' + n.text).toLowerCase().includes(q));
   }
 
+  function downloadText(text, name) {
+    const url = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
+    const a = document.createElement('a');
+    a.href = url; a.download = name; a.style.display = 'none';
+    root.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 5000);
+    info.textContent = T.savedAs + name;
+  }
+  function stamp() {
+    const d = new Date(), p2 = (v) => String(v).padStart(2, '0');
+    return d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate());
+  }
+
   function renderBroken() {
-    const box = el('div', 'broken', T.broken);
+    const rawStr = typeof brokenRaw === 'string' ? brokenRaw : String(JSON.stringify(brokenRaw));
+    const keep = salvageable(brokenRaw);
+    const box = el('div', 'broken', brokenBackupOk ? T.broken : T.brokenNoBackup);
     const btns = el('div', 'btns');
     const cp = ibtn('ib', '⧉', T.copyRaw);
+    const dl = ibtn('ib', '💾', T.downloadRaw);
+    btns.append(cp, dl);
+    const sv = keep.length ? ibtn('ib', '✔', T.salvage(keep.length)) : null;
+    if (sv) btns.append(sv);
     const reset = ibtn('ib del', '🗑', T.reset);
-    btns.append(cp, reset);
+    btns.append(reset);
     box.append(btns);
     body.append(box);
-    cp.addEventListener('click', () => {
-      copy(String(GM_getValue(BACKUP_KEY, GM_getValue(KEY, '')))).then(() => { info.textContent = T.rawCopied; });
-    });
-    reset.addEventListener('click', () => {
-      if (!confirm(T.confirmReset)) return;
-      keepBackup(GM_getValue(KEY, ''));
-      GM_setValue(KEY, '[]');
+    cp.addEventListener('click', () => copy(rawStr).then(() => { info.textContent = T.rawCopied; }));
+    dl.addEventListener('click', () => downloadText(rawStr, 'easy-copy-notes-raw-' + stamp() + '.json'));
+    // każde wyjście z trybu naprawy: najpierw pewna kopia albo świadoma zgoda użytkownika
+    const replaceWith = (list, question) => {
+      if (!brokenBackupOk) brokenBackupOk = keepBackup(brokenRaw);
+      if (!confirm(brokenBackupOk ? question : T.confirmNoBackup)) return;
+      try { writeVerified(list); } catch (e) { alert(T.saveFailed); return; }
       notes = load(); render();
-    });
+    };
+    if (sv) sv.addEventListener('click', () => replaceWith(keep, T.confirmSalvage(keep.length)));
+    reset.addEventListener('click', () => replaceWith([], T.confirmReset));
   }
 
   function render() {
     body.replaceChildren();
     isDirty = () => false;
     info.textContent = T.count(notes.length);
+    panel.classList.toggle('broken-mode', storageBroken);
     if (storageBroken) { editingId = null; importMode = false; return renderBroken(); }
     if (importMode) return renderImport();
     if (editingId) return renderForm();
@@ -339,13 +448,13 @@
     }
     items.forEach((n, i) => {
       const row = el('div', 'row');
-      row.tabIndex = 0;
       row.dataset.id = n.id;
-      row.setAttribute('role', 'button');
-      row.setAttribute('aria-label', T.clickToCopy + ' ' + (n.title || n.text.split('\n')[0]).slice(0, 80));
       row.title = T.clickToCopy + '\n' + n.text;
       if (COLORS[n.color]) { row.classList.add('col'); row.style.setProperty('--c', COLORS[n.color][0]); }
       const txt = el('div', 'txt');
+      txt.tabIndex = 0;
+      txt.setAttribute('role', 'button');
+      txt.setAttribute('aria-label', T.clickToCopy + ' ' + (n.title || n.text.split('\n')[0]).slice(0, 80));
       txt.append(el('div', 't', n.title || n.text.split('\n')[0]));
       if (n.title) txt.append(el('div', 'p', n.text.replace(/\s+/g, ' ')));
 
@@ -376,7 +485,7 @@
         const l = root.querySelector('.list'); const keep = l ? l.scrollTop : 0;
         save(); render();
         const l2 = root.querySelector('.list'); if (l2) l2.scrollTop = keep; // nie skacz na górę listy
-        const moved = l2 && [...l2.children].find(c => c.dataset && c.dataset.id === n.id); if (moved) moved.focus(); // fokus idzie za notatką
+        const moved = l2 && [...l2.children].find(c => c.dataset && c.dataset.id === n.id); if (moved) moved.querySelector('.txt').focus(); // fokus idzie za notatką
       };
       up.addEventListener('click', move(-1));
       down.addEventListener('click', move(1));
@@ -404,7 +513,7 @@
     const cancel = ibtn('ib', '✕', T.cancel);
     const ok = ibtn('ib copy', '✔', T.saveNote);
     btns.append(cancel, ok);
-    let color = COLORS[n.color] ? n.color : '';
+    let color = n.color || ''; // także kolor nieznany tej wersji — zostaje, jeśli go nie zmienisz
     const startColor = color;
     isDirty = () => t.value !== n.title || x.value !== n.text || color !== startColor;
     const colors = el('div', 'colors');
@@ -436,7 +545,7 @@
       if (wasNew) { const l = root.querySelector('.list'); if (l) l.scrollTop = l.scrollHeight; } // pokaż nową notatkę na dole
     };
     ok.addEventListener('click', commit);
-    cancel.addEventListener('click', () => { if (isDirty() && !confirm(T.discard)) return; editingId = null; render(); });
+    cancel.addEventListener('click', leave(() => { editingId = null; render(); }));
     formCommit = commit;
     (editingId === 'new' ? x : t).focus();
   }
@@ -452,40 +561,43 @@
     const incoming = [];
     let skipped = 0;
     arr.forEach(a => {
-      const c = sanitize(a);
+      const c = normalize(a);
       if (!c || c.text.length > MAX_FIELD || c.title.length > MAX_FIELD) { skipped++; return; }
       incoming.push(c);
     });
     if (!incoming.length && arr.length) { alert(T.badJson); return; }
     notes = load();
-    if (storageBroken) { alert(T.broken); return; }
-    if (notes.length + incoming.length > MAX_NOTES) { alert(T.tooBig); return; }
+    if (storageBroken) { alert(brokenBackupOk ? T.broken : T.brokenNoBackup); render(); return; }
+    // najpierw usuń duplikaty (z zapisanymi i między sobą), dopiero potem sprawdź limit
     const have = new Set(notes.map(n => n.title + '\u0000' + n.text));
-    let added = 0;
+    const toAdd = [];
     incoming.forEach(c => {
       const k = c.title + '\u0000' + c.text;
       if (have.has(k)) return;
-      notes.push({ id: uid(), title: c.title, text: c.text, color: c.color }); have.add(k); added++;
+      have.add(k);
+      const o = { id: uid() };
+      for (const key of Object.keys(c)) if (key !== 'id') o[key] = c[key];
+      toAdd.push(o);
     });
+    if (notes.length + toAdd.length > MAX_NOTES) { alert(T.tooBig); return; }
+    notes.push(...toAdd);
     if (!save()) return;
-    importMode = false; render(); info.textContent = T.added(added, skipped);
+    importMode = false; render(); info.textContent = T.added(toAdd.length, skipped);
   }
 
   function exportJson() {
-    return JSON.stringify(notes.map(({ title, text, color }) => (color ? { title, text, color } : { title, text })), null, 2);
+    return JSON.stringify(notes.map((n) => {
+      const o = {};
+      for (const k of Object.keys(n)) if (k !== 'id' && !(k === 'color' && !n.color)) o[k] = n[k];
+      return o;
+    }), null, 2);
   }
 
   // zapis do pliku easy-copy-notes-RRRR-MM-DD.json (trafia do folderu Pobrane)
   function saveFile() {
     notes = load();
-    const d = new Date(), p2 = (v) => String(v).padStart(2, '0');
-    const name = 'easy-copy-notes-' + d.getFullYear() + '-' + p2(d.getMonth() + 1) + '-' + p2(d.getDate()) + '.json';
-    const url = URL.createObjectURL(new Blob([exportJson()], { type: 'application/json' }));
-    const a = document.createElement('a');
-    a.href = url; a.download = name; a.style.display = 'none';
-    root.appendChild(a); a.click(); a.remove();
-    setTimeout(() => URL.revokeObjectURL(url), 5000);
-    info.textContent = T.savedAs + name;
+    if (storageBroken) { render(); return; }
+    downloadText(exportJson(), 'easy-copy-notes-' + stamp() + '.json');
   }
 
   function renderImport() {
@@ -510,28 +622,50 @@
       file.value = ''; // ten sam plik można wybrać ponownie
     });
     ok.addEventListener('click', () => importJson(x.value));
-    cancel.addEventListener('click', () => { importMode = false; render(); });
+    cancel.addEventListener('click', leave(() => { importMode = false; render(); }));
     x.focus();
   }
 
-  function open() { attach(); notes = load(); panel.classList.add('open'); render(); body.scrollTop = 0; const l = root.querySelector('.list'); if (l) l.scrollTop = 0; search.focus(); search.select(); }
+  function leave(fn) {
+    return (...args) => {
+      if (isDirty() && !confirm(T.discard)) return;
+      isDirty = () => false;
+      fn(...args);
+    };
+  }
+
+  function open() {
+    if (panel.classList.contains('open')) { // już otwarty: nie przerysowuj (nie zgub formularza), tylko daj fokus
+      (root.querySelector('.form textarea, .form input') || search).focus();
+      return;
+    }
+    const a = document.activeElement;
+    prevFocus = a && a !== host && a !== document.body && a !== document.documentElement ? a : null;
+    attach(); notes = load(); panel.classList.add('open'); render();
+    body.scrollTop = 0; const l = root.querySelector('.list'); if (l) l.scrollTop = 0;
+    if (!storageBroken) { search.focus(); search.select(); }
+  }
   function close() {
     if (isDirty() && !confirm(T.discard)) return;
     const hadFocus = root.activeElement != null;
     panel.classList.remove('open'); editingId = null; importMode = false; isDirty = () => false;
-    if (hadFocus && !fab.classList.contains('hidden')) fab.focus();
+    if (hadFocus) {
+      if (prevFocus && prevFocus.isConnected && typeof prevFocus.focus === 'function') prevFocus.focus();
+      else if (!fab.classList.contains('hidden')) fab.focus();
+    }
+    prevFocus = null;
   }
   function toggle() { panel.classList.contains('open') ? close() : open(); }
 
   fab.addEventListener('click', toggle);
   $('.close').addEventListener('click', close);
-  $('.add').addEventListener('click', () => { importMode = false; editingId = 'new'; render(); });
+  $('.add').addEventListener('click', leave(() => { importMode = false; editingId = 'new'; render(); }));
   $('.exp').addEventListener('click', (e) => {
     copy(exportJson())
       .then(() => { flash(e.currentTarget || $('.exp')); info.textContent = T.exported; });
   });
   $('.save').addEventListener('click', saveFile);
-  $('.imp').addEventListener('click', () => { editingId = null; importMode = true; render(); });
+  $('.imp').addEventListener('click', leave(() => { editingId = null; importMode = true; render(); }));
   // --- izolacja od strony ---
   // Niektóre strony (np. ChatGPT) łapią klawisze i wklejanie z całego dokumentu
   // i przerzucają je do swojego pola. Skrypt startuje przed stroną (document-start),
@@ -548,8 +682,8 @@
       if (first) copy(first.text).then(() => { info.textContent = T.copied + (first.title || first.text.slice(0, 30)); setTimeout(close, 500); });
       return;
     }
-    if (t && t.classList && t.classList.contains('row') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.click(); return; }
-    if (e.key === 'Enter' && e.ctrlKey && t && t.tagName === 'TEXTAREA' && editingId && formCommit) formCommit();
+    if (t && t.classList && t.classList.contains('txt') && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); t.closest('.row').click(); return; }
+    if (e.key === 'Enter' && e.ctrlKey && t && t.tagName === 'TEXTAREA' && editingId && formCommit) { e.preventDefault(); formCommit(); }
   }
 
   // bez 'copy' i 'cut': GM_setClipboard sam wywołuje zdarzenie copy i musi je dostać
@@ -582,6 +716,11 @@
   // ukrywanie/pokazywanie pływającego przycisku z menu Tampermonkey
   function applyFab() { fab.classList.toggle('hidden', !GM_getValue(FAB_KEY, true)); }
   GM_registerMenuCommand(T.menuOpen, open);
+  GM_registerMenuCommand(T.menuBackup, () => {
+    const b = latestBackup();
+    if (!b) { alert(T.noBackup); return; }
+    copy(b).then(() => alert(T.backupCopied));
+  });
   GM_registerMenuCommand(T.menuFab, () => { GM_setValue(FAB_KEY, !GM_getValue(FAB_KEY, true)); applyFab(); });
   applyFab();
 
@@ -589,7 +728,7 @@
   GM_addValueChangeListener(KEY, (name, oldV, newV, remote) => {
     if (!remote) return;
     notes = load();
-    if (panel.classList.contains('open') && !editingId && !importMode) render();
+    if (panel.classList.contains('open') && (storageBroken || (!editingId && !importMode))) render();
   });
   GM_addValueChangeListener(FAB_KEY, () => applyFab());
 
