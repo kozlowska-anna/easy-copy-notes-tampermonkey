@@ -10,8 +10,8 @@
 *English below · [Polska wersja niżej](#polski)*
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/kozlowska-anna/easy-copy-notes-tampermonkey/main/docs/screenshot-light.png" alt="Easy-copy notes panel in light mode with sample notes" width="49%">
-  <img src="https://raw.githubusercontent.com/kozlowska-anna/easy-copy-notes-tampermonkey/main/docs/screenshot-dark.png" alt="Easy-copy notes panel in dark mode with sample notes" width="49%">
+  <img src="https://raw.githubusercontent.com/kozlowska-anna/easy-copy-notes-tampermonkey/main/docs/screenshot-light.png?v=2" alt="Easy-copy notes panel in light mode with sample notes" width="49%">
+  <img src="https://raw.githubusercontent.com/kozlowska-anna/easy-copy-notes-tampermonkey/main/docs/screenshot-dark.png?v=2" alt="Easy-copy notes panel in dark mode with sample notes" width="49%">
 </p>
 
 <p align="center"><sub>Sample notes · light and dark theme · przykładowe notatki · tryb jasny i ciemny</sub></p>
