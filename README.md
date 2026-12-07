@@ -62,15 +62,15 @@ Do not keep passwords or keys here — this is not a password manager.
 
 ## Polski
 
-Skrypt do Tampermonkeya, który na każdej karcie przeglądarki dodaje panel z notatkami — klikasz notatkę i jest już w schowku.
+Skrypt do Tampermonkey, który na każdej karcie przeglądarki dodaje panel z notatkami — klikasz notatkę i jest już w schowku.
 
 ### Instalacja
 
-W przeglądarce z zainstalowanym Tampermonkeyem otwórz stronę skryptu na Greasy Fork i kliknij **Zainstaluj ten skrypt**:
+W przeglądarce z zainstalowanym Tampermonkey otwórz stronę skryptu na Greasy Fork i kliknij **Zainstaluj ten skrypt**:
 
 https://greasyfork.org/pl/scripts/609099-easy-copy-notes
 
-Tampermonkey zaproponuje instalację. Aktualizacje przychodzą same z Greasy Fork (sprawdzane mniej więcej raz na dobę albo od razu przez *Sprawdź aktualizacje* w menu Tampermonkeya). Masz skrypt zainstalowany wcześniej z GitHuba? Nic nie musisz robić — najbliższa aktualizacja przełączy go na Greasy Fork.
+Tampermonkey zaproponuje instalację. Aktualizacje przychodzą same z Greasy Fork (sprawdzane mniej więcej raz na dobę albo od razu przez *Sprawdź aktualizacje* w menu Tampermonkey). Masz skrypt zainstalowany wcześniej z GitHuba? Nic nie musisz robić — najbliższa aktualizacja przełączy go na Greasy Fork.
 
 ### Obsługa
 
@@ -94,7 +94,7 @@ Tampermonkey zaproponuje instalację. Aktualizacje przychodzą same z Greasy For
 
 ### Gdzie są moje notatki?
 
-Notatki są zapisane lokalnie w Tampermonkeyu na danym komputerze — **nie** w tym repozytorium. Żeby przenieść je na inny komputer, zapisz je do pliku (💾) i zaimportuj tam (⇧ → 📂). Zapisuj czasem plik jako kopię zapasową: reinstalacja Tampermonkeya albo wyczyszczenie danych przeglądarki je kasuje.
+Notatki są zapisane lokalnie w Tampermonkey na danym komputerze — **nie** w tym repozytorium. Żeby przenieść je na inny komputer, zapisz je do pliku (💾) i zaimportuj tam (⇧ → 📂). Zapisuj czasem plik jako kopię zapasową: reinstalacja Tampermonkey albo wyczyszczenie danych przeglądarki je kasuje.
 
 Nie trzymaj tu haseł ani kluczy — to nie jest menedżer haseł.
 
